@@ -189,8 +189,20 @@ class BoringViewModel: NSObject, ObservableObject {
         return false
     }
 
-    func open() {
-        self.notchSize = openNotchSize
+    /// Ouvre sur l'onglet demandé, sinon sur celui qui correspond au contexte.
+    @MainActor
+    func open(on requested: NotchViews? = nil) {
+        let enabled = NotchViews.enabled
+        if let requested, enabled.contains(requested) {
+            coordinator.currentView = requested
+        } else {
+            coordinator.currentView = NotchViews.contextual(
+                enabled: enabled, current: coordinator.currentView,
+                isPlaying: MusicManager.shared.isPlaying,
+                prefersShelf: Defaults[.openShelfByDefault] && !ShelfStateViewModel.shared.isEmpty,
+                remembersLast: coordinator.openLastTabByDefault)
+        }
+        self.notchSize = openNotchSize(screenUUID: screenUUID)
         self.notchState = .open
         
         // Force music information update when notch is opened
@@ -208,14 +220,6 @@ class BoringViewModel: NSObject, ObservableObject {
         self.isBatteryPopoverActive = false
         self.coordinator.sneakPeek.show = false
         self.edgeAutoOpenActive = false
-
-        // Set the current view to shelf if it contains files and the user enables openShelfByDefault
-        // Otherwise, if the user has not enabled openLastShelfByDefault, set the view to home
-    if !ShelfStateViewModel.shared.isEmpty && Defaults[.openShelfByDefault] {
-            coordinator.currentView = .shelf
-        } else if !coordinator.openLastTabByDefault {
-            coordinator.currentView = .home
-        }
     }
 
     func closeHello() {

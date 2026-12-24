@@ -1,0 +1,295 @@
+//
+//  NotchTheme.swift
+//  MyNotch
+//
+//  Couleurs, courbes et réglages d'apparence de l'encoche.
+//
+
+import Defaults
+import SwiftUI
+
+enum NotchTheme {
+    static let text = Color(rgb: 0xF5F5F7)
+    static let secondary = Color(rgb: 0xA1A1AA)
+    static let positive = Color(rgb: 0x5FD08A)
+    static let onAccent = Color(rgb: 0x0B0F14)
+    static let tile = Color.white.opacity(0.07)
+    static let track = Color.white.opacity(0.12)
+
+    /// Ouverture et fermeture : douces, sans rebond.
+    static let openAnimation = Animation.timingCurve(0.22, 0.8, 0.24, 1, duration: 0.42)
+    /// Clic sur un onglet : même courbe que MyMoney.
+    static let tabAnimation = Animation.timingCurve(0.22, 0.8, 0.24, 1, duration: 0.45)
+}
+
+extension Color {
+    init(rgb: UInt32) {
+        self.init(
+            red: Double((rgb >> 16) & 0xFF) / 255,
+            green: Double((rgb >> 8) & 0xFF) / 255,
+            blue: Double(rgb & 0xFF) / 255)
+    }
+}
+
+// MARK: - Choix proposés
+
+enum NotchAccent: String, CaseIterable, Identifiable, Defaults.Serializable {
+    case glacier, lavender, sage, graphite, amber, rose
+
+    var id: String { rawValue }
+
+    var color: Color {
+        switch self {
+        case .glacier: return Color(rgb: 0x8DB8FF)
+        case .lavender: return Color(rgb: 0xBCA4FF)
+        case .sage: return Color(rgb: 0x93C9A0)
+        case .graphite: return Color(rgb: 0xF5F5F7)
+        case .amber: return Color(rgb: 0xE0BE80)
+        case .rose: return Color(rgb: 0xF59AC8)
+        }
+    }
+
+    var label: LocalizedStringKey {
+        switch self {
+        case .glacier: return "Glacier"
+        case .lavender: return "Lavender"
+        case .sage: return "Sage"
+        case .graphite: return "Graphite"
+        case .amber: return "Amber"
+        case .rose: return "Rose"
+        }
+    }
+}
+
+enum TabBarStyle: String, CaseIterable, Identifiable, Defaults.Serializable {
+    case icons, names, bottom
+
+    var id: String { rawValue }
+
+    /// Hauteur ajoutée au panneau quand la barre n'est pas dans l'en-tête.
+    var extraHeight: CGFloat {
+        switch self {
+        case .icons: return 0
+        case .names: return 38
+        case .bottom: return 40
+        }
+    }
+
+    var label: LocalizedStringKey {
+        switch self {
+        case .icons: return "Icons"
+        case .names: return "Names"
+        case .bottom: return "At the bottom"
+        }
+    }
+}
+
+enum MusicLayout: String, CaseIterable, Identifiable, Defaults.Serializable {
+    case classic, upNext, centered
+
+    var id: String { rawValue }
+
+    var label: LocalizedStringKey {
+        switch self {
+        case .classic: return "Classic"
+        case .upNext: return "With what's next"
+        case .centered: return "Centered"
+        }
+    }
+}
+
+enum PanelSize: String, CaseIterable, Identifiable, Defaults.Serializable {
+    case compact, regular, large
+
+    var id: String { rawValue }
+
+    var width: CGFloat {
+        switch self {
+        case .compact: return 600
+        case .regular: return 660
+        case .large: return 740
+        }
+    }
+
+    /// Échelle du contenu.
+    var scale: CGFloat {
+        switch self {
+        case .compact: return 0.9
+        case .regular: return 1
+        case .large: return 1.12
+        }
+    }
+
+    var label: LocalizedStringKey {
+        switch self {
+        case .compact: return "Compact"
+        case .regular: return "Normal"
+        case .large: return "Large"
+        }
+    }
+}
+
+enum ClosedSlot: String, CaseIterable, Identifiable, Defaults.Serializable {
+    case artwork, visualizer, battery, none
+
+    var id: String { rawValue }
+
+    var label: LocalizedStringKey {
+        switch self {
+        case .artwork: return "Artwork"
+        case .visualizer: return "Visualizer"
+        case .battery: return "Battery"
+        case .none: return "Nothing"
+        }
+    }
+}
+
+extension Defaults.Keys {
+    static let notchAccent = Key<NotchAccent>("notchAccent", default: .glacier)
+    /// Couleur propre à un module ; un module absent suit la couleur d'accent.
+    static let moduleAccents = Key<[String: NotchAccent]>("moduleAccents", default: [:])
+    static let tabBarStyle = Key<TabBarStyle>("tabBarStyle", default: .icons)
+    static let musicLayout = Key<MusicLayout>("musicLayout", default: .classic)
+    static let panelSize = Key<PanelSize>("panelSize", default: .regular)
+    static let closedLeftSlot = Key<ClosedSlot>("closedLeftSlot", default: .artwork)
+    static let closedRightSlot = Key<ClosedSlot>("closedRightSlot", default: .visualizer)
+    static let swipeBetweenTabs = Key<Bool>("swipeBetweenTabs", default: true)
+    static let showAlbumName = Key<Bool>("showAlbumName", default: true)
+    static let showTrackTime = Key<Bool>("showTrackTime", default: true)
+}
+
+// MARK: - Modules
+
+extension NotchViews {
+    var label: LocalizedStringKey {
+        switch self {
+        case .music: return "Music"
+        case .calendar: return "Calendar"
+        case .shelf: return "Shelf"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .music: return "music.note"
+        case .calendar: return "calendar"
+        case .shelf: return "tray.fill"
+        }
+    }
+
+    var accent: Color {
+        (Defaults[.moduleAccents][rawValue] ?? Defaults[.notchAccent]).color
+    }
+
+    static func enabled(calendar: Bool, shelf: Bool) -> [NotchViews] {
+        allCases.filter { module in
+            switch module {
+            case .music: return true
+            case .calendar: return calendar
+            case .shelf: return shelf
+            }
+        }
+    }
+
+    static var enabled: [NotchViews] {
+        enabled(calendar: Defaults[.showCalendar], shelf: Defaults[.boringShelf])
+    }
+
+    /// Onglet montré à l'ouverture : la musique si elle joue, sinon le calendrier.
+    static func contextual(
+        enabled: [NotchViews], current: NotchViews, isPlaying: Bool,
+        prefersShelf: Bool, remembersLast: Bool
+    ) -> NotchViews {
+        let wanted: [NotchViews?] = [
+            remembersLast ? current : nil,
+            prefersShelf ? .shelf : nil,
+            isPlaying ? .music : nil,
+            .calendar,
+        ]
+        return wanted.compactMap { $0 }.first(where: enabled.contains) ?? enabled.first ?? .music
+    }
+}
+
+// MARK: - Valeurs transmises aux panneaux
+
+private struct NotchAccentKey: EnvironmentKey {
+    static let defaultValue = NotchAccent.glacier.color
+}
+
+private struct NotchScaleKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 1
+}
+
+extension EnvironmentValues {
+    var notchAccent: Color {
+        get { self[NotchAccentKey.self] }
+        set { self[NotchAccentKey.self] = newValue }
+    }
+
+    var notchScale: CGFloat {
+        get { self[NotchScaleKey.self] }
+        set { self[NotchScaleKey.self] = newValue }
+    }
+}
+
+// MARK: - Boutons
+
+/// Bouton rond à icône : fond discret au survol, couleur d'accent quand il est actif.
+struct NotchIconButton: View {
+    let icon: String
+    let label: LocalizedStringKey
+    var isActive = false
+    var diameter: CGFloat = 32
+    var iconSize: CGFloat = 14
+    var tint: Color = NotchTheme.text
+    let action: () -> Void
+
+    @Environment(\.notchAccent) private var accent
+    @State private var isHovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: iconSize, weight: .medium))
+                .foregroundStyle(isActive ? accent : tint)
+                .contentTransition(.symbolEffect)
+                .frame(width: diameter, height: diameter)
+                .background(Circle().fill(isHovering ? NotchTheme.track : .clear))
+                .contentShape(Circle())
+        }
+        .buttonStyle(NotchPressStyle())
+        .onHover { isHovering = $0 }
+        .accessibilityLabel(Text(label))
+        .accessibilityAddTraits(isActive ? .isSelected : [])
+        .help(Text(label))
+    }
+}
+
+struct NotchPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.93 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
+/// Capsule teintée, comme les boutons de MyMoney.
+struct NotchCapsuleButton: View {
+    let title: LocalizedStringKey
+    let action: () -> Void
+
+    @Environment(\.notchAccent) private var accent
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(accent)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(accent.opacity(0.15)))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(NotchPressStyle())
+    }
+}

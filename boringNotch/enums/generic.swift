@@ -24,9 +24,13 @@ public enum NotchState {
     case open
 }
 
-public enum NotchViews {
-    case home
+/// Les onglets de l'encoche ouverte, dans leur ordre d'affichage.
+public enum NotchViews: String, CaseIterable, Identifiable {
+    case music
+    case calendar
     case shelf
+
+    public var id: String { rawValue }
 }
 
 enum SettingsEnum {

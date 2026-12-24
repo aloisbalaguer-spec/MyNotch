@@ -3,442 +3,231 @@
 //  boringNotch
 //
 //  Created by Harsh Vardhan  Goswami  on 08/09/24.
+//  Refait pour MyNotch : la semaine à gauche, la journée choisie à droite.
 //
 
 import Defaults
+import EventKit
 import SwiftUI
-
-struct Config: Equatable {
-    //    var count: Int = 10  // 3 days past + today + 7 days future
-    var past: Int = 7
-    var future: Int = 14
-    var steps: Int = 1  // Each step is one day
-    var spacing: CGFloat = 0
-    var showsText: Bool = true
-    var offset: Int = 2  // Number of dates to the left of the selected date
-}
-
-struct WheelPicker: View {
-    @EnvironmentObject var vm: BoringViewModel
-    @Binding var selectedDate: Date
-    @State private var scrollPosition: Int?
-    @State private var haptics: Bool = false
-    @State private var byClick: Bool = false
-    let config: Config
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: config.spacing) {
-                let spacerNum = config.offset
-                let dateCount = totalDateItems()
-                let totalItems = dateCount + 2 * spacerNum
-                ForEach(0..<totalItems, id: \.self) { index in
-                    if index < spacerNum || index >= spacerNum + dateCount {
-                        // Leading/trailing spacers sized to match a date cell
-                        Spacer()
-                            .frame(width: 24, height: 24)
-                            .id(index)
-                    } else {
-                        let date = dateForItemIndex(index: index, spacerNum: spacerNum)
-                        let isSelected = Calendar.current.isDate(date, inSameDayAs: selectedDate)
-                        dateButton(date: date, isSelected: isSelected, id: index) {
-                            selectedDate = date
-                            byClick = true
-                            withAnimation {
-                                scrollPosition = index
-                            }
-                            if Defaults[.enableHaptics] {
-                                haptics.toggle()
-                            }
-                        }
-                    }
-                }
-            }
-            .frame(height: 50)
-            .scrollTargetLayout()
-        }
-        .scrollIndicators(.never)
-        .scrollPosition(id: $scrollPosition, anchor: .center)
-        .scrollTargetBehavior(.viewAligned)  // Ensures scroll view snaps the centered view
-        .safeAreaPadding(.horizontal)
-        .sensoryFeedback(.alignment, trigger: haptics)
-        .onChange(of: scrollPosition) { oldValue, newValue in
-            if !byClick {
-                handleScrollChange(newValue: newValue, config: config)
-            } else {
-                byClick = false
-            }
-        }
-        .onAppear {
-            scrollToToday(config: config)
-        }
-        // When parent updates the bound selectedDate (e.g., view reopen), center the wheel on it
-        .onChange(of: selectedDate) { _, newValue in
-            let targetIndex = indexForDate(newValue)
-            if scrollPosition != targetIndex {
-                byClick = true
-                withAnimation {
-                    scrollPosition = targetIndex
-                }
-            }
-        }
-    }
-
-    private func dateButton(
-        date: Date, isSelected: Bool, id: Int, onClick: @escaping () -> Void
-    ) -> some View {
-        let isToday = Calendar.current.isDateInToday(date)
-        return Button(action: onClick) {
-            VStack(spacing: 8) {
-                dayText(date: dateToString(for: date), isToday: isToday, isSelected: isSelected)
-                dateCircle(date: date, isToday: isToday, isSelected: isSelected)
-            }
-            .padding(.vertical, 4)
-            .padding(.horizontal, 4)
-            .background(isSelected ? Color.effectiveAccentBackground : Color.clear)
-            .cornerRadius(8)
-        }
-        .buttonStyle(PlainButtonStyle())
-        .id(id)
-    }
-
-    private func dayText(date: String, isToday: Bool, isSelected: Bool) -> some View {
-        Text(date)
-            .font(.caption)
-            .foregroundColor(isSelected ? .white : Color(white: 0.65))
-    }
-
-    private func dateCircle(date: Date, isToday: Bool, isSelected: Bool) -> some View {
-        ZStack {
-            Circle()
-                .fill(isToday ? Color.effectiveAccent : .clear)
-                .frame(width: 20, height: 20)
-                .overlay(
-                    Circle()
-                        .stroke(Color.gray.opacity(0.3), lineWidth: 0)
-                )
-            Text("\(date.date)")
-                .font(.body)
-                .fontWeight(.medium)
-                .foregroundColor(isSelected ? .white : Color(white: isToday ? 0.9 : 0.65))
-        }
-    }
-
-    func handleScrollChange(newValue: Int?, config: Config) {
-        guard let newIndex = newValue else { return }
-        let spacerNum = config.offset
-        let dateCount = totalDateItems()
-        guard (spacerNum..<(spacerNum + dateCount)).contains(newIndex) else { return }
-        let date = dateForItemIndex(index: newIndex, spacerNum: spacerNum)
-        if !Calendar.current.isDate(date, inSameDayAs: selectedDate) {
-            selectedDate = date
-            if Defaults[.enableHaptics] {
-                haptics.toggle()
-            }
-        }
-    }
-
-    private func scrollToToday(config: Config) {
-        let today = Date()
-        byClick = true
-        scrollPosition = indexForDate(today)
-        selectedDate = today
-    }
-
-    // MARK: - Index/Date mapping with steps and spacers
-    private func indexForDate(_ date: Date) -> Int {
-        let spacerNum = config.offset
-        let cal = Calendar.current
-        let today = cal.startOfDay(for: Date())
-        let startDate = cal.startOfDay(for: cal.date(byAdding: .day, value: -config.past, to: today) ?? today)
-        let target = cal.startOfDay(for: date)
-        let days = cal.dateComponents([.day], from: startDate, to: target).day ?? 0
-        let stepIndex = max(0, min(days / max(config.steps, 1), totalDateItems() - 1))
-        return spacerNum + stepIndex
-    }
-
-    private func dateForItemIndex(index: Int, spacerNum: Int) -> Date {
-        let cal = Calendar.current
-        let today = cal.startOfDay(for: Date())
-        let startDate = cal.date(byAdding: .day, value: -config.past, to: today) ?? today
-        let stepIndex = index - spacerNum
-        return cal.date(byAdding: .day, value: stepIndex * max(config.steps, 1), to: startDate) ?? today
-    }
-
-    private func totalDateItems() -> Int {
-        let range = config.past + config.future
-        let step = max(config.steps, 1)
-        return Int(ceil(Double(range) / Double(step))) + 1
-    }
-
-    private func dateToString(for date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "E"
-        return formatter.string(from: date)
-    }
-}
 
 struct CalendarView: View {
     @EnvironmentObject var vm: BoringViewModel
     @ObservedObject private var calendarManager = CalendarManager.shared
     @State private var selectedDate = Date()
+    @Environment(\.notchScale) private var scale
+
+    // Relire ces réglages ici met la liste à jour dès qu'ils changent.
+    @Default(.hideCompletedReminders) private var hideCompletedReminders
+    @Default(.hideAllDayEvents) private var hideAllDayEvents
+
+    private var authorization: EKAuthorizationStatus { EKEventStore.authorizationStatus(for: .event) }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(alignment: .top, spacing: 8) {
-                VStack(alignment: .leading) {
-                    Text(selectedDate.formatted(.dateTime.month(.abbreviated)))
-                        .font(.title3)
-                        .fontWeight(.semibold)
-                        .foregroundColor(.white)
-                    Text(selectedDate.formatted(.dateTime.year()))
-                        .font(.title3)
-                        .fontWeight(.light)
-                        .foregroundColor(Color(white: 0.65))
-                }
-
-                ZStack(alignment: .top) {
-                    WheelPicker(selectedDate: $selectedDate, config: Config())
-                    HStack(alignment: .top) {
-                        LinearGradient(
-                            colors: [Color.black, .clear], startPoint: .leading, endPoint: .trailing
-                        )
-                        .frame(width: 20)
-                        Spacer()
-                        LinearGradient(
-                            colors: [.clear, Color.black], startPoint: .leading, endPoint: .trailing
-                        )
-                        .frame(width: 20)
-                    }
-                }
+        if authorization == .fullAccess {
+            HStack(spacing: 22 * scale) {
+                WeekView(selectedDate: $selectedDate).frame(width: 176 * scale)
+                EventListView(events: visibleEvents)
+                    // Faire défiler la liste ne doit pas fermer l'encoche.
+                    .onHover { vm.isHoveringCalendar = $0 }
             }
+            .task(id: selectedDate) { await calendarManager.updateCurrentDate(selectedDate) }
+            .onDisappear { vm.isHoveringCalendar = false }
+        } else {
+            NotchEmptyPane(
+                icon: "calendar.badge.exclamationmark",
+                message: "MyNotch needs access to your calendar",
+                actionTitle: "Allow access", action: requestAccess)
+        }
+    }
 
-            let filteredEvents = EventListView.filteredEvents(
-                events: calendarManager.events
-            )
-            if filteredEvents.isEmpty {
-                EmptyEventsView(selectedDate: selectedDate)
+    private var visibleEvents: [EventModel] {
+        calendarManager.events.filter { event in
+            if case .reminder(let isCompleted) = event.type {
+                return !isCompleted || !hideCompletedReminders
+            }
+            return !(event.isAllDay && hideAllDayEvents)
+        }
+    }
+
+    private func requestAccess() {
+        guard authorization == .notDetermined else {
+            // Déjà refusé : macOS ne repose pas la question, seul l'utilisateur peut changer d'avis.
+            if let url = URL(
+                string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")
+            {
+                NSWorkspace.shared.open(url)
+            }
+            return
+        }
+        Task {
+            await calendarManager.checkCalendarAuthorization()
+            await calendarManager.updateCurrentDate(selectedDate)
+        }
+    }
+}
+
+private struct WeekView: View {
+    @Binding var selectedDate: Date
+    @Environment(\.notchScale) private var scale
+    @Environment(\.notchAccent) private var accent
+
+    private var days: [Date] {
+        let calendar = Calendar.current
+        guard let start = calendar.dateInterval(of: .weekOfYear, for: selectedDate)?.start else { return [] }
+        return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10 * scale) {
+            HStack(alignment: .top, spacing: 0) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(selectedDate.formatted(.dateTime.month(.wide)).localizedCapitalized)
+                        .font(.system(size: 14 * scale))
+                        .foregroundStyle(NotchTheme.secondary)
+                    Text(selectedDate.formatted(.dateTime.weekday(.abbreviated).day()).localizedCapitalized)
+                        .font(.system(size: 32 * scale, weight: .bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
                 Spacer(minLength: 0)
-            } else {
-                EventListView(events: calendarManager.events)
+                weekButton("chevron.left", "Previous week", by: -7)
+                weekButton("chevron.right", "Next week", by: 7)
             }
-        }
-        .listRowBackground(Color.clear)
-        .frame(height: 120)
-        .onChange(of: selectedDate) {
-            Task {
-                await calendarManager.updateCurrentDate(selectedDate)
-            }
-        }
-        .onChange(of: vm.notchState) { _, _ in
-            Task {
-                await calendarManager.updateCurrentDate(Date.now)
-                selectedDate = Date.now
-            }
-        }
-        .onAppear {
-            Task {
-                await calendarManager.updateCurrentDate(Date.now)
-                selectedDate = Date.now
+            HStack(spacing: 0) {
+                ForEach(days, id: \.self) { day in dayButton(day) }
             }
         }
     }
-}
 
-struct EmptyEventsView: View {
-    let selectedDate: Date
-    
-    var body: some View {
-        VStack {
-            Image(systemName: "calendar.badge.checkmark")
-                .font(.title)
-                .foregroundColor(Color(white: 0.65))
-            Text(Calendar.current.isDateInToday(selectedDate) ? "No events today" : "No events")
-                .font(.subheadline)
-                .foregroundColor(.white)
-            Text("Enjoy your free time!")
-                .font(.caption)
-                .foregroundColor(Color(white: 0.65))
+    private func weekButton(_ icon: String, _ label: LocalizedStringKey, by days: Int) -> some View {
+        NotchIconButton(icon: icon, label: label, diameter: 22 * scale, iconSize: 10 * scale) {
+            selectedDate = Calendar.current.date(byAdding: .day, value: days, to: selectedDate) ?? selectedDate
         }
+    }
+
+    private func dayButton(_ day: Date) -> some View {
+        let isSelected = Calendar.current.isDate(day, inSameDayAs: selectedDate)
+        let isToday = Calendar.current.isDateInToday(day)
+        return Button { selectedDate = day } label: {
+            VStack(spacing: 3 * scale) {
+                Text(day.formatted(.dateTime.weekday(.narrow)))
+                    .foregroundStyle(NotchTheme.secondary)
+                Text(day.formatted(.dateTime.day()))
+                    .fontWeight(isSelected || isToday ? .bold : .regular)
+                    .monospacedDigit()
+                    .foregroundStyle(isSelected ? NotchTheme.onAccent : (isToday ? accent : NotchTheme.text))
+                    .frame(width: 22 * scale, height: 18 * scale)
+                    .background(Capsule().fill(isSelected ? accent : .clear))
+            }
+            .font(.system(size: 11.5 * scale))
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(day.formatted(date: .complete, time: .omitted)))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
-struct EventListView: View {
-    @Environment(\.openURL) private var openURL
-    @ObservedObject private var calendarManager = CalendarManager.shared
+private struct EventListView: View {
     let events: [EventModel]
     @Default(.autoScrollToNextEvent) private var autoScrollToNextEvent
-    @Default(.showFullEventTitles) private var showFullEventTitles
+    @Environment(\.notchScale) private var scale
 
-
-    static func filteredEvents(events: [EventModel]) -> [EventModel] {
-        events.filter { event in
-            if event.type.isReminder {
-                if case .reminder(let completed) = event.type {
-                    return !completed || !Defaults[.hideCompletedReminders]
+    var body: some View {
+        if events.isEmpty {
+            Text("Nothing planned")
+                .font(.system(size: 14 * scale))
+                .foregroundStyle(NotchTheme.secondary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        } else {
+            GeometryReader { geo in
+                ScrollViewReader { proxy in
+                    ScrollView(.vertical) {
+                        VStack(alignment: .leading, spacing: 8 * scale) {
+                            ForEach(events) { EventRow(event: $0).id($0.id) }
+                        }
+                        // Peu d'événements : centrés, comme la colonne de gauche.
+                        .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .leading)
+                    }
+                    .scrollIndicators(.never)
+                    .scrollBounceBehavior(.basedOnSize)
+                    .onAppear { showNext(proxy) }
+                    .onChange(of: events.map(\.id)) { showNext(proxy) }
                 }
             }
-            // Filter out all-day events if setting is enabled
-            if event.isAllDay && Defaults[.hideAllDayEvents] {
-                return false
-            }
-            return true
         }
     }
 
-    private var filteredEvents: [EventModel] {
-        Self.filteredEvents(events: events)
+    private func showNext(_ proxy: ScrollViewProxy) {
+        guard autoScrollToNextEvent else { return }
+        let next = events.first { !$0.isAllDay && $0.end > Date() } ?? events.last
+        if let next { proxy.scrollTo(next.id, anchor: .top) }
+    }
+}
+
+struct EventRow: View {
+    let event: EventModel
+    @Environment(\.openURL) private var openURL
+    @Environment(\.notchScale) private var scale
+    @Default(.showFullEventTitles) private var showFullEventTitles
+
+    private var isCompleted: Bool {
+        if case .reminder(let isCompleted) = event.type { return isCompleted }
+        return false
     }
 
-    private func scrollToRelevantEvent(proxy: ScrollViewProxy) {
-        let now = Date()
-        // Determine a single target using preferred search order:
-        // 1) first non-all-day upcoming/in-progress event
-        // 2) first all-day event
-        // 3) last event (fallback)
-        let nonAllDayUpcoming = filteredEvents.first(where: { !$0.isAllDay && $0.end > now })
-        let firstAllDay = filteredEvents.first(where: { $0.isAllDay })
-        let lastEvent = filteredEvents.last
-        guard let target = nonAllDayUpcoming ?? firstAllDay ?? lastEvent else { return }
+    private var isPast: Bool { isCompleted || (!event.type.isReminder && event.end < Date()) }
 
-        Task { @MainActor in
-            withTransaction(Transaction(animation: nil)) {
-                proxy.scrollTo(target.id, anchor: .top)
-            }
+    private var detail: String {
+        let hours: String
+        if event.isAllDay {
+            hours = String(localized: "All-day")
+        } else if event.type.isReminder {
+            hours = event.start.formatted(date: .omitted, time: .shortened)
+        } else {
+            let start = event.start.formatted(date: .omitted, time: .shortened)
+            hours = "\(start) – \(event.end.formatted(date: .omitted, time: .shortened))"
         }
+        return [hours, event.location ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            List {
-                ForEach(filteredEvents) { event in
-                    Button(action: {
-                        if let url = event.calendarAppURL() {
-                            openURL(url)
-                        }
-                    }) {
-                        eventRow(event)
-                    }
-                    .id(event.id)
-                    .padding(.leading, -5)
-                    .buttonStyle(PlainButtonStyle())
-                    .listRowSeparator(.automatic)
-                    .listRowSeparatorTint(.gray.opacity(0.2))
-                    .listRowBackground(Color.clear)
+        HStack(spacing: 9 * scale) {
+            if event.type.isReminder {
+                ReminderToggle(isOn: completion, color: Color(event.calendar.color))
+            } else {
+                Capsule().fill(Color(event.calendar.color)).frame(width: 3, height: 28 * scale)
+            }
+            Button {
+                if let url = event.calendarAppURL() { openURL(url) }
+            } label: {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(event.title)
+                        .font(.system(size: 13 * scale, weight: .semibold))
+                        .lineLimit(showFullEventTitles ? nil : 1)
+                    Text(detail)
+                        .font(.system(size: 12 * scale).monospacedDigit())
+                        .foregroundStyle(NotchTheme.secondary)
+                        .lineLimit(1)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            .listStyle(.plain)
-            .scrollIndicators(.never)
-            .scrollContentBackground(.hidden)
-            .background(Color.clear)
-            .onAppear {
-                scrollToRelevantEvent(proxy: proxy)
-            }
-            .onChange(of: filteredEvents) { _, _ in
-                scrollToRelevantEvent(proxy: proxy)
-            }
+            .buttonStyle(.plain)
         }
-        Spacer(minLength: 0)
+        .opacity(isPast ? 0.5 : 1)
     }
 
-    private func eventRow(_ event: EventModel) -> some View {
-        if event.type.isReminder {
-            let isCompleted: Bool
-            if case .reminder(let completed) = event.type {
-                isCompleted = completed
-            } else {
-                isCompleted = false
-            }
-            return AnyView(
-                HStack(spacing: 8) {
-                    ReminderToggle(
-                        isOn: Binding(
-                            get: { isCompleted },
-                            set: { newValue in
-                                Task {
-                                    await calendarManager.setReminderCompleted(
-                                        reminderID: event.id, completed: newValue
-                                    )
-                                }
-                            }
-                        ),
-                        color: Color(event.calendar.color)
-                    )
-                    .opacity(1.0)  // Ensure the toggle is always fully opaque
-                    HStack {
-                        Text(event.title)
-                            .font(.callout)
-                            .foregroundColor(.white)
-                            .lineLimit(showFullEventTitles ? nil : 1)
-                        Spacer(minLength: 0)
-                        VStack(alignment: .trailing, spacing: 4) {
-                            if event.isAllDay {
-                                Text("All-day")
-                                    .font(.caption)
-                                    .fontWeight(.medium)
-                                    .foregroundColor(.white)
-                                    .lineLimit(1)
-                            } else {
-                                Text(event.start, style: .time)
-                                    .foregroundColor(.white)
-                                    .font(.caption)
-                            }
-                        }
-                    }
-                    .opacity(
-                        isCompleted
-                            ? 0.4
-                            : event.start < Date.now && Calendar.current.isDateInToday(event.start)
-                                ? 0.6 : 1.0
-                    )
+    private var completion: Binding<Bool> {
+        Binding(
+            get: { isCompleted },
+            set: { newValue in
+                Task {
+                    await CalendarManager.shared.setReminderCompleted(
+                        reminderID: event.id, completed: newValue)
                 }
-                .padding(.vertical, 4)
-            )
-        } else {
-            return AnyView(
-                HStack(alignment: .top, spacing: 4) {
-                    Rectangle()
-                        .fill(Color(event.calendar.color))
-                        .frame(width: 3)
-                        .cornerRadius(1.5)
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(event.title)
-                            .font(.callout)
-                            .fontWeight(.medium)
-                            .foregroundColor(.white)
-                            .lineLimit(showFullEventTitles ? nil : 2)
-
-                        if let location = event.location, !location.isEmpty {
-                            Text(location)
-                                .font(.caption)
-                                .foregroundColor(Color(white: 0.65))
-                                .lineLimit(1)
-                        }
-                    }
-                    Spacer(minLength: 0)
-                    VStack(alignment: .trailing, spacing: 4) {
-                        if event.isAllDay {
-                            Text("All-day")
-                                .font(.caption)
-                                .fontWeight(.medium)
-                                .foregroundColor(.white)
-                                .lineLimit(1)
-                        } else {
-                            Text(event.start, style: .time)
-                                .foregroundColor(.white)
-                            Text(event.end, style: .time)
-                                .foregroundColor(Color(white: 0.65))
-                        }
-                    }
-                    .font(.caption)
-                    .frame(minWidth: 44, alignment: .trailing)
-                }
-                .opacity(
-                    event.eventStatus == .ended && Calendar.current.isDateInToday(event.start)
-                        ? 0.6 : 1.0)
-            )
-        }
+            })
     }
 }
 
@@ -470,11 +259,4 @@ struct ReminderToggle: View {
         .padding(0)
         .accessibilityLabel(isOn ? "Mark as incomplete" : "Mark as complete")
     }
-}
-
-#Preview {
-    CalendarView()
-        .frame(width: 215, height: 130)
-        .background(.black)
-        .environmentObject(BoringViewModel())
 }

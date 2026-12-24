@@ -193,6 +193,17 @@ class CalendarManager: ObservableObject {
         self.events = eventsResult
     }
     
+    /// Prochain événement du jour, sans toucher au jour affiché par le calendrier.
+    func nextEventToday() async -> EventModel? {
+        let now = Date()
+        let today = Self.startOfDay(now)
+        guard let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: today) else { return nil }
+        let events = await calendarService.events(
+            from: today, to: tomorrow, calendars: selectedCalendars.map { $0.id })
+        return events.filter { !$0.isAllDay && !$0.type.isReminder && $0.end > now }
+            .min { $0.start < $1.start }
+    }
+
     func setReminderCompleted(reminderID: String, completed: Bool) async {
         await calendarService.setReminderCompleted(reminderID: reminderID, completed: completed)
         // Refresh events after updating

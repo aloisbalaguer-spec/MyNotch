@@ -13,9 +13,43 @@ let downloadSneakSize: CGSize = .init(width: 65, height: 1)
 let batterySneakSize: CGSize = .init(width: 160, height: 1)
 
 let shadowPadding: CGFloat = 20
-let openNotchSize: CGSize = .init(width: 640, height: 190)
-let windowSize: CGSize = .init(width: openNotchSize.width, height: openNotchSize.height + shadowPadding)
-let cornerRadiusInsets: (opened: (top: CGFloat, bottom: CGFloat), closed: (top: CGFloat, bottom: CGFloat)) = (opened: (top: 19, bottom: 24), closed: (top: 6, bottom: 14))
+let cornerRadiusInsets: (opened: (top: CGFloat, bottom: CGFloat), closed: (top: CGFloat, bottom: CGFloat)) = (opened: (top: 19, bottom: 28), closed: (top: 6, bottom: 14))
+
+enum NotchMetrics {
+    /// Hauteur d'un panneau à l'échelle 1.
+    static let paneHeight: CGFloat = 142
+    /// Marges au-dessus (8) et au-dessous (16) du panneau.
+    private static let paneMargins: CGFloat = 24
+    private static let minimumHeaderHeight: CGFloat = 36
+    /// Plus haute barre de menus prévue (l'encoche physique en fait 32 à 38).
+    private static let maximumHeaderHeight: CGFloat = 48
+
+    static func headerHeight(closedHeight: CGFloat) -> CGFloat {
+        min(max(minimumHeaderHeight, closedHeight), maximumHeaderHeight)
+    }
+
+    /// Taille du panneau ouvert, évasements du haut compris.
+    static func openSize(panel: PanelSize, tabBar: TabBarStyle, closedHeight: CGFloat) -> CGSize {
+        CGSize(
+            width: panel.width + 2 * cornerRadiusInsets.opened.top,
+            height: headerHeight(closedHeight: closedHeight) + tabBar.extraHeight
+                + ((paneHeight + paneMargins) * panel.scale).rounded())
+    }
+
+    /// Le plus grand panneau possible : la fenêtre ne change jamais de taille.
+    static let largestOpenSize = openSize(
+        panel: .large, tabBar: .bottom, closedHeight: maximumHeaderHeight)
+}
+
+@MainActor func openNotchSize(screenUUID: String? = nil) -> CGSize {
+    NotchMetrics.openSize(
+        panel: Defaults[.panelSize], tabBar: Defaults[.tabBarStyle],
+        closedHeight: getClosedNotchSize(screenUUID: screenUUID).height)
+}
+
+let windowSize: CGSize = .init(
+    width: NotchMetrics.largestOpenSize.width + 2 * shadowPadding,
+    height: NotchMetrics.largestOpenSize.height + shadowPadding)
 
 enum MusicPlayerImageSizes {
     static let cornerRadiusInset: (opened: CGFloat, closed: CGFloat) = (opened: 13.0, closed: 4.0)

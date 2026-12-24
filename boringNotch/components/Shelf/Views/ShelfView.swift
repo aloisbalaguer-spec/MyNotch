@@ -13,18 +13,27 @@ struct ShelfView: View {
     @StateObject var tvm = ShelfStateViewModel.shared
     @StateObject var selection = ShelfSelectionModel.shared
     @StateObject private var quickLookService = QuickLookService()
+    @Environment(\.notchAccent) private var accent
     private let spacing: CGFloat = 8
+    private let gap: CGFloat = 14
+    private let shareWidth: CGFloat = 96
+    private let minimumDropWidth: CGFloat = 110
+    private let itemWidth: CGFloat = 115
 
     var body: some View {
-        HStack(spacing: 12) {
-            FileShareView()
-                .aspectRatio(1, contentMode: .fit)
-                .environmentObject(vm)
-            panel
-                .onDrop(of: [.fileURL, .url, .utf8PlainText, .plainText, .data], isTargeted: $vm.dragDetectorTargeting) { providers in
-                    handleDrop(providers: providers)
+        GeometryReader { geo in
+            HStack(spacing: gap) {
+                if !tvm.isEmpty {
+                    items.frame(width: itemsWidth(in: geo.size.width))
                 }
+                dropZone
+                FileShareView()
+                    .frame(width: shareWidth)
+                    .environmentObject(vm)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .onAppear { ShelfStateViewModel.shared.cleanupInvalidItems() }
         // Bind Quick Look to shelf selection
         .onChange(of: selection.selectedIDs) {
             updateQuickLookSelection()
@@ -58,58 +67,53 @@ struct ShelfView: View {
         }
     }
 
-    var panel: some View {
-        RoundedRectangle(cornerRadius: 16)
-            .stroke(
-                vm.dragDetectorTargeting
-                    ? Color.accentColor.opacity(0.9)
-                    : Color.white.opacity(0.1),
-                style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [10])
+    /// Les fichiers prennent la place dont ils ont besoin, sans écraser la zone de dépôt.
+    private func itemsWidth(in total: CGFloat) -> CGFloat {
+        let count = CGFloat(tvm.items.count)
+        let wanted = count * itemWidth + max(0, count - 1) * spacing
+        return min(wanted, max(itemWidth, total - shareWidth - minimumDropWidth - 2 * gap))
+    }
+
+    private var dropZone: some View {
+        RoundedRectangle(cornerRadius: 14)
+            .strokeBorder(
+                vm.dragDetectorTargeting ? accent : NotchTheme.track,
+                style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])
+            )
+            .background(
+                RoundedRectangle(cornerRadius: 14)
+                    .fill(vm.dragDetectorTargeting ? accent.opacity(0.12) : .clear)
             )
             .overlay {
-                content
-                    .padding()
+                Text("Drop files here")
+                    .font(.system(size: 13))
+                    .foregroundStyle(vm.dragDetectorTargeting ? accent : NotchTheme.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(8)
             }
-            .transaction { transaction in
-                transaction.animation = vm.animation
-            }
+            .frame(height: 104)
+            .animation(.easeOut(duration: 0.18), value: vm.dragDetectorTargeting)
             .contentShape(Rectangle())
+            .onDrop(of: [.fileURL, .url, .utf8PlainText, .plainText, .data], isTargeted: $vm.dragDetectorTargeting) { providers in
+                handleDrop(providers: providers)
+            }
             .onTapGesture { selection.clear() }
     }
 
-    var content: some View {
-        Group {
-            if tvm.isEmpty {
-                VStack(spacing: 10) {
-                    Image(systemName: "tray.and.arrow.down")
-                        .symbolVariant(.fill)
-                        .symbolRenderingMode(.hierarchical)
-                        .foregroundStyle(.white, .gray)
-                        .imageScale(.large)
-                    
-                    Text("Drop files here")
-                        .foregroundStyle(.gray)
-                        .font(.system(.title3, design: .rounded))
-                        .fontWeight(.medium)
-                }
-            } else {
-                ScrollView(.horizontal) {
-                    HStack(spacing: spacing) {
-                        ForEach(tvm.items) { item in
-                            ShelfItemView(item: item)
-                                .environmentObject(quickLookService)
-                        }
-                    }
-                }
-                .padding(-spacing)
-                .scrollIndicators(.never)
-                .onDrop(of: [.fileURL, .url, .utf8PlainText, .plainText, .data], isTargeted: $vm.dragDetectorTargeting) { providers in
-                    handleDrop(providers: providers)
+    private var items: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: spacing) {
+                ForEach(tvm.items) { item in
+                    ShelfItemView(item: item)
+                        .environmentObject(quickLookService)
                 }
             }
+            .frame(maxHeight: .infinity)
         }
-        .onAppear {
-            ShelfStateViewModel.shared.cleanupInvalidItems()
+        .scrollIndicators(.never)
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .onDrop(of: [.fileURL, .url, .utf8PlainText, .plainText, .data], isTargeted: $vm.dragDetectorTargeting) { providers in
+            handleDrop(providers: providers)
         }
     }
 }
