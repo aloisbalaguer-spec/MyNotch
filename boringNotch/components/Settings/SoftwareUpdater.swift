@@ -8,6 +8,14 @@
 import SwiftUI
 import Sparkle
 
+enum UpdateConfiguration {
+    /// Vrai quand MyNotch a son propre flux et sa propre clé Sparkle dans Info.plist.
+    static var isReady: Bool {
+        let info = Bundle.main.infoDictionary
+        return info?["SUFeedURL"] is String && info?["SUPublicEDKey"] is String
+    }
+}
+
 final class CheckForUpdatesViewModel: ObservableObject {
     @Published var canCheckForUpdates = false
 
@@ -59,9 +67,15 @@ struct UpdaterSettingsView: View {
                     updater.automaticallyDownloadsUpdates = newValue
                 }
         } header: {
-            HStack {
+            HStack(spacing: 6) {
                 Text("Software updates")
+                if !UpdateConfiguration.isReady {
+                    Text("In progress")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
+        .disabled(!UpdateConfiguration.isReady)
     }
 }
