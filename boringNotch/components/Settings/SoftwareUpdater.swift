@@ -55,27 +55,23 @@ struct UpdaterSettingsView: View {
     }
     
     var body: some View {
-        Section {
-            Toggle("Automatically check for updates", isOn: $automaticallyChecksForUpdates)
+        SettingsTitle("Software updates")
+        if UpdateConfiguration.isReady {
+            SettingsSwitch(title: "Automatically check for updates", isOn: $automaticallyChecksForUpdates)
                 .onChange(of: automaticallyChecksForUpdates) { _, newValue in
                     updater.automaticallyChecksForUpdates = newValue
                 }
-            
-            Toggle("Automatically download updates", isOn: $automaticallyDownloadsUpdates)
+            SettingsSwitch(title: "Automatically download updates", isOn: $automaticallyDownloadsUpdates)
                 .disabled(!automaticallyChecksForUpdates)
                 .onChange(of: automaticallyDownloadsUpdates) { _, newValue in
                     updater.automaticallyDownloadsUpdates = newValue
                 }
-        } header: {
-            HStack(spacing: 6) {
-                Text("Software updates")
-                if !UpdateConfiguration.isReady {
-                    Text("In progress")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+            SettingsRow(title: "MyNotch version") {
+                NotchCapsuleButton(title: "Check for Updates…", action: updater.checkForUpdates)
             }
+        } else {
+            SettingsRow(title: "Automatically check for updates") { SettingsBadge(text: "In progress") }
+                .opacity(0.5)
         }
-        .disabled(!UpdateConfiguration.isReady)
     }
 }

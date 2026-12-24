@@ -13,6 +13,8 @@ import QuickLook
 
 struct ShelfItemView: View {
     let item: ShelfItem
+    /// Une ligne (icône puis nom) plutôt qu'une vignette.
+    let isRow: Bool
     @EnvironmentObject var vm: BoringViewModel
     @ObservedObject var selection = ShelfSelectionModel.shared
     @StateObject private var viewModel: ShelfItemViewModel
@@ -24,20 +26,31 @@ struct ShelfItemView: View {
     private var isSelected: Bool { viewModel.isSelected }
     private var shouldHideDuringDrag: Bool { selection.isDragging && selection.isSelected(item.id) && false }
     
-    init(item: ShelfItem) {
+    init(item: ShelfItem, isRow: Bool = false) {
         self.item = item
+        self.isRow = isRow
         _viewModel = StateObject(wrappedValue: ShelfItemViewModel(item: item))
     }
 
     var body: some View {
         ZStack {
             if !shouldHideDuringDrag {
-                VStack(alignment: .center, spacing: 2) {
-                    iconView
-                    textView
+                Group {
+                    if isRow {
+                        HStack(spacing: 10) {
+                            iconView
+                            textView.frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .padding(.vertical, 5)
+                    } else {
+                        VStack(alignment: .center, spacing: 2) {
+                            iconView
+                            textView
+                        }
+                        .frame(width: 105)
+                        .padding(.vertical, 10)
+                    }
                 }
-                .frame(width: 105)
-                .padding(.vertical, 10)
                 .padding(.horizontal, 5)
                 .background(backgroundView)
                 .contentShape(Rectangle())
@@ -98,8 +111,8 @@ struct ShelfItemView: View {
         Image(nsImage: viewModel.thumbnail ?? item.icon)
             .resizable()
             .aspectRatio(contentMode: .fit)
-            .frame(width: 56, height: 56)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .frame(width: isRow ? 24 : 56, height: isRow ? 24 : 56)
+            .clipShape(RoundedRectangle(cornerRadius: isRow ? 5 : 12))
             .shadow(color: .black.opacity(0.15), radius: 3, x: 0, y: 2)
     }
 
@@ -107,10 +120,10 @@ struct ShelfItemView: View {
         Text(item.displayName)
             .font(.system(size: 12, weight: .medium))
             .foregroundStyle(.primary)
-            .lineLimit(2)
+            .lineLimit(isRow ? 1 : 2)
             .truncationMode(.middle)
-            .multilineTextAlignment(.center)
-            .frame(height: 30, alignment: .top)
+            .multilineTextAlignment(isRow ? .leading : .center)
+            .frame(height: isRow ? nil : 30, alignment: .top)
     }
 
     private var backgroundView: some View {

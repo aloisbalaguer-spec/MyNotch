@@ -52,7 +52,7 @@ struct FileShareView: View {
                 }
             }
             .frame(width: 30, height: 30)
-            Text(selectedProvider.id)
+            Text(LocalizedStringKey(selectedProvider.id))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(accent)
                 .lineLimit(2)

@@ -209,6 +209,13 @@ class BoringViewModel: NSObject, ObservableObject {
         MusicManager.shared.forceUpdate()
     }
 
+    /// La taille choisie a changé pendant que l'encoche est ouverte.
+    @MainActor
+    func refreshOpenSize() {
+        guard notchState == .open else { return }
+        notchSize = openNotchSize(screenUUID: screenUUID)
+    }
+
     func close() {
         // Do not close while a share picker or sharing service is active
         if SharingStateManager.shared.preventNotchClose {

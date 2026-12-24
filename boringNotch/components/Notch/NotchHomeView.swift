@@ -16,9 +16,10 @@ struct MusicPane: View {
     @ObservedObject private var musicManager = MusicManager.shared
     @Default(.musicLayout) private var layout
     @Environment(\.notchScale) private var scale
+    @Environment(\.isNotchPreview) private var isPreview
 
     var body: some View {
-        if musicManager.hasTrack {
+        if musicManager.hasTrack || isPreview {
             switch layout {
             case .classic: classic
             case .upNext: upNext
@@ -119,21 +120,29 @@ private struct TrackInfo: View {
     @Default(.showAlbumName) private var showAlbumName
     @Default(.enableLyrics) private var enableLyrics
     @Environment(\.notchScale) private var scale
-    @Environment(\.notchAccent) private var accent
+    @Environment(\.isNotchPreview) private var isPreview
+
+    private var isSample: Bool { isPreview && !musicManager.hasTrack }
+
+    private var title: String {
+        isSample ? String(localized: "Track title") : musicManager.songTitle
+    }
 
     private var subtitle: String {
-        let parts = [musicManager.artistName, showAlbumName ? musicManager.album : ""]
+        let artist = isSample ? String(localized: "Artist") : musicManager.artistName
+        let album = isSample ? String(localized: "Album") : musicManager.album
+        let parts = [artist, showAlbumName ? album : ""]
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             if isCompact {
-                Text(musicManager.songTitle).font(titleFont).lineLimit(1)
+                Text(title).font(titleFont).lineLimit(1)
             } else {
                 GeometryReader { geo in
                     MarqueeText(
-                        $musicManager.songTitle, font: titleFont, nsFont: .title3,
+                        .constant(title), font: titleFont, nsFont: .title3,
                         textColor: NotchTheme.text, frameWidth: geo.size.width)
                 }
                 .frame(height: 19 * scale)

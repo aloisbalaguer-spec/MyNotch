@@ -5,6 +5,7 @@
 //  Created by Alexander on 2025-09-24.
 //
 
+import Defaults
 import SwiftUI
 import AppKit
 
@@ -15,7 +16,11 @@ struct ShelfView: View {
     @StateObject private var quickLookService = QuickLookService()
     @Environment(\.notchAccent) private var accent
     private let spacing: CGFloat = 8
+    @Default(.shelfLayout) private var layout
+    @Default(.showShelfDropZone) private var showDropZone
+    @Default(.showShelfShare) private var showShare
     private let gap: CGFloat = 14
+    private let listWidth: CGFloat = 240
     private let shareWidth: CGFloat = 96
     private let minimumDropWidth: CGFloat = 110
     private let itemWidth: CGFloat = 115
@@ -26,10 +31,13 @@ struct ShelfView: View {
                 if !tvm.isEmpty {
                     items.frame(width: itemsWidth(in: geo.size.width))
                 }
-                dropZone
-                FileShareView()
-                    .frame(width: shareWidth)
-                    .environmentObject(vm)
+                // Vide, l'étagère montre toujours où déposer ; sinon c'est au choix.
+                if showDropZone || tvm.isEmpty { dropZone } else { Spacer(minLength: 0) }
+                if showShare {
+                    FileShareView()
+                        .frame(width: shareWidth)
+                        .environmentObject(vm)
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -69,9 +77,11 @@ struct ShelfView: View {
 
     /// Les fichiers prennent la place dont ils ont besoin, sans écraser la zone de dépôt.
     private func itemsWidth(in total: CGFloat) -> CGFloat {
+        if layout == .list { return listWidth }
         let count = CGFloat(tvm.items.count)
         let wanted = count * itemWidth + max(0, count - 1) * spacing
-        return min(wanted, max(itemWidth, total - shareWidth - minimumDropWidth - 2 * gap))
+        let reserved = (showShare ? shareWidth + gap : 0) + (showDropZone ? minimumDropWidth : 0) + gap
+        return min(wanted, max(itemWidth, total - reserved))
     }
 
     private var dropZone: some View {
@@ -100,18 +110,30 @@ struct ShelfView: View {
             .onTapGesture { selection.clear() }
     }
 
+    private var itemViews: some View {
+        ForEach(tvm.items) { item in
+            ShelfItemView(item: item, isRow: layout == .list)
+                .environmentObject(quickLookService)
+        }
+    }
+
     private var items: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: spacing) {
-                ForEach(tvm.items) { item in
-                    ShelfItemView(item: item)
-                        .environmentObject(quickLookService)
+        Group {
+            if layout == .list {
+                ScrollView(.vertical) {
+                    VStack(spacing: 2) { itemViews }
                 }
+                .scrollBounceBehavior(.basedOnSize)
+                // Faire défiler la liste ne doit pas fermer l'encoche.
+                .onHover { vm.isHoveringCalendar = $0 }
+            } else {
+                ScrollView(.horizontal) {
+                    HStack(spacing: spacing) { itemViews }.frame(maxHeight: .infinity)
+                }
+                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             }
-            .frame(maxHeight: .infinity)
         }
         .scrollIndicators(.never)
-        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         .onDrop(of: [.fileURL, .url, .utf8PlainText, .plainText, .data], isTargeted: $vm.dragDetectorTargeting) { providers in
             handleDrop(providers: providers)
         }

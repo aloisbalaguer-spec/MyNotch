@@ -114,7 +114,7 @@ private struct TabPill: View {
 
     var body: some View {
         if !frames.isEmpty, frames.count == modules.count {
-            let rect = Self.rect(at: progress.value, in: frames)
+            let rect = PillGeometry.rect(at: progress.value, in: frames)
             RoundedRectangle(cornerRadius: style == .bottom ? 10 : rect.height / 2)
                 .fill(modules[min(max(progress.nearest, 0), modules.count - 1)].accent)
                 .opacity(style == .bottom ? 0.17 : 1)
@@ -123,7 +123,10 @@ private struct TabPill: View {
                 .offset(x: rect.minX, y: rect.minY)
         }
     }
+}
 
+/// Place d'une pastille entre deux éléments d'une barre.
+enum PillGeometry {
     static func rect(at value: CGFloat, in frames: [CGRect]) -> CGRect {
         let clamped = min(max(value, 0), CGFloat(frames.count - 1))
         let lower = Int(clamped)

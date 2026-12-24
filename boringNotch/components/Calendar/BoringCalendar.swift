@@ -19,17 +19,28 @@ struct CalendarView: View {
     // Relire ces réglages ici met la liste à jour dès qu'ils changent.
     @Default(.hideCompletedReminders) private var hideCompletedReminders
     @Default(.hideAllDayEvents) private var hideAllDayEvents
+    @Default(.showReminders) private var showReminders
+    @Default(.calendarLayout) private var layout
 
     private var authorization: EKAuthorizationStatus { EKEventStore.authorizationStatus(for: .event) }
 
     var body: some View {
         if authorization == .fullAccess {
-            HStack(spacing: 22 * scale) {
-                WeekView(selectedDate: $selectedDate).frame(width: 176 * scale)
-                EventListView(events: visibleEvents)
-                    // Faire défiler la liste ne doit pas fermer l'encoche.
-                    .onHover { vm.isHoveringCalendar = $0 }
+            Group {
+                switch layout {
+                case .week:
+                    HStack(spacing: 22 * scale) {
+                        WeekView(selectedDate: $selectedDate).frame(width: 176 * scale)
+                        eventList
+                    }
+                case .list:
+                    eventList
+                case .next:
+                    NextEventView(event: nextEvent)
+                }
             }
+            // Ces présentations n'ont pas de choix du jour : elles montrent aujourd'hui.
+            .onChange(of: layout) { if layout != .week { selectedDate = Date() } }
             .task(id: selectedDate) { await calendarManager.updateCurrentDate(selectedDate) }
             .onDisappear { vm.isHoveringCalendar = false }
         } else {
@@ -40,10 +51,20 @@ struct CalendarView: View {
         }
     }
 
+    private var eventList: some View {
+        EventListView(events: visibleEvents)
+            // Faire défiler la liste ne doit pas fermer l'encoche.
+            .onHover { vm.isHoveringCalendar = $0 }
+    }
+
+    private var nextEvent: EventModel? {
+        visibleEvents.filter { !$0.isAllDay && $0.end > Date() }.min { $0.start < $1.start }
+    }
+
     private var visibleEvents: [EventModel] {
         calendarManager.events.filter { event in
             if case .reminder(let isCompleted) = event.type {
-                return !isCompleted || !hideCompletedReminders
+                return showReminders && (!isCompleted || !hideCompletedReminders)
             }
             return !(event.isAllDay && hideAllDayEvents)
         }
@@ -62,6 +83,40 @@ struct CalendarView: View {
         Task {
             await calendarManager.checkCalendarAuthorization()
             await calendarManager.updateCurrentDate(selectedDate)
+        }
+    }
+}
+
+private struct NextEventView: View {
+    let event: EventModel?
+    @Environment(\.notchScale) private var scale
+
+    var body: some View {
+        if let event {
+            TimelineView(.everyMinute) { context in
+                VStack(alignment: .leading, spacing: 4 * scale) {
+                    Group {
+                        if event.start > context.date {
+                            Text(event.start, format: .relative(presentation: .numeric))
+                        } else {
+                            Text("Now")
+                        }
+                    }
+                    .font(.system(size: 14 * scale))
+                    .foregroundStyle(NotchTheme.secondary)
+                    Text(event.title)
+                        .font(.system(size: 34 * scale, weight: .bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                    Text(event.detail)
+                        .font(.system(size: 14 * scale).monospacedDigit())
+                        .foregroundStyle(NotchTheme.secondary)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            }
+        } else {
+            NotchEmptyPane(icon: "calendar", message: "Nothing planned")
         }
     }
 }
@@ -166,11 +221,30 @@ private struct EventListView: View {
     }
 }
 
+extension EventModel {
+    /// « 14:00 – 15:30 · Bibliothèque », selon les infos choisies.
+    var detail: String {
+        var hours = ""
+        if isAllDay {
+            hours = String(localized: "All-day")
+        } else if type.isReminder {
+            hours = start.formatted(date: .omitted, time: .shortened)
+        } else {
+            let end = end.formatted(date: .omitted, time: .shortened)
+            hours = "\(start.formatted(date: .omitted, time: .shortened)) – \(end)"
+        }
+        return [Defaults[.showEventHours] ? hours : "", Defaults[.showEventPlace] ? location ?? "" : ""]
+            .filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+}
+
 struct EventRow: View {
     let event: EventModel
     @Environment(\.openURL) private var openURL
     @Environment(\.notchScale) private var scale
     @Default(.showFullEventTitles) private var showFullEventTitles
+    @Default(.showEventHours) private var showEventHours
+    @Default(.showEventPlace) private var showEventPlace
 
     private var isCompleted: Bool {
         if case .reminder(let isCompleted) = event.type { return isCompleted }
@@ -178,19 +252,6 @@ struct EventRow: View {
     }
 
     private var isPast: Bool { isCompleted || (!event.type.isReminder && event.end < Date()) }
-
-    private var detail: String {
-        let hours: String
-        if event.isAllDay {
-            hours = String(localized: "All-day")
-        } else if event.type.isReminder {
-            hours = event.start.formatted(date: .omitted, time: .shortened)
-        } else {
-            let start = event.start.formatted(date: .omitted, time: .shortened)
-            hours = "\(start) – \(event.end.formatted(date: .omitted, time: .shortened))"
-        }
-        return [hours, event.location ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
-    }
 
     var body: some View {
         HStack(spacing: 9 * scale) {
@@ -206,10 +267,12 @@ struct EventRow: View {
                     Text(event.title)
                         .font(.system(size: 13 * scale, weight: .semibold))
                         .lineLimit(showFullEventTitles ? nil : 1)
-                    Text(detail)
-                        .font(.system(size: 12 * scale).monospacedDigit())
-                        .foregroundStyle(NotchTheme.secondary)
-                        .lineLimit(1)
+                    if !event.detail.isEmpty {
+                        Text(event.detail)
+                            .font(.system(size: 12 * scale).monospacedDigit())
+                            .foregroundStyle(NotchTheme.secondary)
+                            .lineLimit(1)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())

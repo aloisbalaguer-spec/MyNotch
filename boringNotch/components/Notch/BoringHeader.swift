@@ -17,6 +17,9 @@ struct BoringHeader<Leading: View>: View {
     @Default(.showMirror) private var showMirror
     @Default(.settingsIconInNotch) private var settingsIconInNotch
     @Default(.showBatteryIndicator) private var showBatteryIndicator
+    @Default(.profileButtonInNotch) private var profileButtonInNotch
+    @Default(.notchProfiles) private var profiles
+    @Default(.activeProfileID) private var activeProfileID
     @ViewBuilder let leading: () -> Leading
 
     private var hasPhysicalNotch: Bool {
@@ -59,6 +62,12 @@ struct BoringHeader<Leading: View>: View {
                 }
                 if showMirror {
                     headerButton("web.camera", "Mirror") { vm.toggleCameraPreview() }
+                }
+                if profileButtonInNotch, profiles.count > 1,
+                    let active = profiles.first(where: { $0.id == activeProfileID })
+                {
+                    headerButton(active.icon, "Change profile", action: NotchProfiles.activateNext)
+                        .accessibilityValue(Text(active.name))
                 }
                 if settingsIconInNotch {
                     headerButton("gearshape.fill", "Settings") {

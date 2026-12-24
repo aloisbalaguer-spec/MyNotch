@@ -98,6 +98,33 @@ enum MusicLayout: String, CaseIterable, Identifiable, Defaults.Serializable {
     }
 }
 
+enum CalendarLayout: String, CaseIterable, Identifiable, Defaults.Serializable {
+    case week, list, next
+
+    var id: String { rawValue }
+
+    var label: LocalizedStringKey {
+        switch self {
+        case .week: return "Week"
+        case .list: return "List"
+        case .next: return "Next event"
+        }
+    }
+}
+
+enum ShelfLayout: String, CaseIterable, Identifiable, Defaults.Serializable {
+    case tiles, list
+
+    var id: String { rawValue }
+
+    var label: LocalizedStringKey {
+        switch self {
+        case .tiles: return "Tiles"
+        case .list: return "List"
+        }
+    }
+}
+
 enum PanelSize: String, CaseIterable, Identifiable, Defaults.Serializable {
     case compact, regular, large
 
@@ -156,9 +183,21 @@ extension Defaults.Keys {
     static let swipeBetweenTabs = Key<Bool>("swipeBetweenTabs", default: true)
     static let showAlbumName = Key<Bool>("showAlbumName", default: true)
     static let showTrackTime = Key<Bool>("showTrackTime", default: true)
+    static let moduleOrder = Key<[NotchViews]>("moduleOrder", default: NotchViews.allCases)
+    static let showMusic = Key<Bool>("showMusic", default: true)
+    static let calendarLayout = Key<CalendarLayout>("calendarLayout", default: .week)
+    static let showEventHours = Key<Bool>("showEventHours", default: true)
+    static let showEventPlace = Key<Bool>("showEventPlace", default: true)
+    static let showReminders = Key<Bool>("showReminders", default: true)
+    static let shelfLayout = Key<ShelfLayout>("shelfLayout", default: .tiles)
+    static let showShelfDropZone = Key<Bool>("showShelfDropZone", default: true)
+    static let showShelfShare = Key<Bool>("showShelfShare", default: true)
+    static let profileButtonInNotch = Key<Bool>("profileButtonInNotch", default: true)
 }
 
 // MARK: - Modules
+
+extension NotchViews: Defaults.Serializable {}
 
 extension NotchViews {
     var label: LocalizedStringKey {
@@ -181,10 +220,18 @@ extension NotchViews {
         (Defaults[.moduleAccents][rawValue] ?? Defaults[.notchAccent]).color
     }
 
-    static func enabled(calendar: Bool, shelf: Bool) -> [NotchViews] {
-        allCases.filter { module in
+    /// L'ordre choisi, complété par les modules ajoutés depuis son enregistrement.
+    static func normalized(_ order: [NotchViews]) -> [NotchViews] {
+        let known = order.reduce(into: [NotchViews]()) { if !$0.contains($1) { $0.append($1) } }
+        return known + allCases.filter { !known.contains($0) }
+    }
+
+    static func enabled(
+        order: [NotchViews] = allCases, music: Bool = true, calendar: Bool, shelf: Bool
+    ) -> [NotchViews] {
+        normalized(order).filter { module in
             switch module {
-            case .music: return true
+            case .music: return music
             case .calendar: return calendar
             case .shelf: return shelf
             }
@@ -192,7 +239,9 @@ extension NotchViews {
     }
 
     static var enabled: [NotchViews] {
-        enabled(calendar: Defaults[.showCalendar], shelf: Defaults[.boringShelf])
+        enabled(
+            order: Defaults[.moduleOrder], music: Defaults[.showMusic],
+            calendar: Defaults[.showCalendar], shelf: Defaults[.boringShelf])
     }
 
     /// Onglet montré à l'ouverture : la musique si elle joue, sinon le calendrier.
@@ -216,6 +265,10 @@ private struct NotchAccentKey: EnvironmentKey {
     static let defaultValue = NotchAccent.glacier.color
 }
 
+private struct NotchPreviewKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 private struct NotchScaleKey: EnvironmentKey {
     static let defaultValue: CGFloat = 1
 }
@@ -224,6 +277,12 @@ extension EnvironmentValues {
     var notchAccent: Color {
         get { self[NotchAccentKey.self] }
         set { self[NotchAccentKey.self] = newValue }
+    }
+
+    /// Vrai dans l'aperçu des réglages : un exemple remplace les données absentes.
+    var isNotchPreview: Bool {
+        get { self[NotchPreviewKey.self] }
+        set { self[NotchPreviewKey.self] = newValue }
     }
 
     var notchScale: CGFloat {

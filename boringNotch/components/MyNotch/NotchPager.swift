@@ -25,19 +25,19 @@ final class PagerProgress {
     }
 }
 
-struct NotchPager<Page: View>: View {
-    @Binding var selection: NotchViews
-    let modules: [NotchViews]
+struct NotchPager<Item: Hashable, Page: View>: View {
+    @Binding var selection: Item
+    let modules: [Item]
     let progress: PagerProgress
     let isSwipeEnabled: Bool
-    @ViewBuilder let page: (NotchViews) -> Page
+    @ViewBuilder let page: (Item) -> Page
 
-    @State private var position: NotchViews?
+    @State private var position: Item?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(
-        selection: Binding<NotchViews>, modules: [NotchViews], progress: PagerProgress,
-        isSwipeEnabled: Bool, @ViewBuilder page: @escaping (NotchViews) -> Page
+        selection: Binding<Item>, modules: [Item], progress: PagerProgress,
+        isSwipeEnabled: Bool, @ViewBuilder page: @escaping (Item) -> Page
     ) {
         _selection = selection
         self.modules = modules
@@ -47,11 +47,16 @@ struct NotchPager<Page: View>: View {
         _position = State(initialValue: selection.wrappedValue)
     }
 
+    private var startAnchor: UnitPoint {
+        guard modules.count > 1, let index = modules.firstIndex(of: selection) else { return .topLeading }
+        return UnitPoint(x: CGFloat(index) / CGFloat(modules.count - 1), y: 0)
+    }
+
     var body: some View {
         GeometryReader { geo in
             ScrollView(.horizontal) {
                 HStack(spacing: 0) {
-                    ForEach(modules) { module in
+                    ForEach(modules, id: \.self) { module in
                         page(module)
                             .frame(width: geo.size.width, height: geo.size.height)
                             .accessibilityHidden(module != selection)
@@ -69,6 +74,9 @@ struct NotchPager<Page: View>: View {
             .contentMargins(0, for: .scrollContent)
             .scrollTargetBehavior(.paging)
             .scrollPosition(id: $position)
+            // À l'ouverture la largeur n'est pas encore connue : l'ancre donne la bonne page
+            // dès la première image, là où la position seule serait perdue.
+            .defaultScrollAnchor(startAnchor)
             .scrollIndicators(.never)
             .scrollDisabled(!isSwipeEnabled)
         }

@@ -16,6 +16,9 @@ struct OpenNotchView: View {
 
     @Default(.showCalendar) private var showCalendar
     @Default(.boringShelf) private var showShelf
+    @Default(.showMusic) private var showMusic
+    @Default(.moduleOrder) private var moduleOrder
+    @Environment(\.isNotchPreview) private var isPreview
     @Default(.tabBarStyle) private var tabBarStyle
     @Default(.panelSize) private var panelSize
     @Default(.swipeBetweenTabs) private var swipeBetweenTabs
@@ -24,11 +27,12 @@ struct OpenNotchView: View {
     @Default(.notchAccent) private var notchAccent
 
     private var modules: [NotchViews] {
-        NotchViews.enabled(calendar: showCalendar, shelf: showShelf)
+        NotchViews.enabled(
+            order: moduleOrder, music: showMusic, calendar: showCalendar, shelf: showShelf)
     }
 
     private var isCameraShown: Bool {
-        showMirror && webcamManager.cameraAvailable && vm.isCameraExpanded
+        !isPreview && showMirror && webcamManager.cameraAvailable && vm.isCameraExpanded
     }
 
     var body: some View {
@@ -50,6 +54,9 @@ struct OpenNotchView: View {
             }
 
             HStack(spacing: 0) {
+                if modules.isEmpty {
+                    NotchEmptyPane(icon: "square.dashed", message: "No tab enabled")
+                } else {
                 NotchPager(
                     selection: $coordinator.currentView, modules: modules, progress: progress,
                     isSwipeEnabled: swipeBetweenTabs
@@ -59,6 +66,7 @@ struct OpenNotchView: View {
                         .environment(\.notchAccent, module.accent)
                 }
                 .id(modules)
+                }
 
                 if isCameraShown {
                     CameraPreviewView(webcamManager: webcamManager)

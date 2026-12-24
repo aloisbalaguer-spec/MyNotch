@@ -16,7 +16,7 @@ class SettingsWindowController: NSWindowController {
     
     private init() {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 700, height: 600),
+            contentRect: NSRect(x: 0, y: 0, width: 900, height: 720),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
@@ -33,17 +33,15 @@ class SettingsWindowController: NSWindowController {
     
     func setUpdaterController(_ controller: SPUStandardUpdaterController) {
         self.updaterController = controller
-        // Recreate the content view with the proper updater controller
-        setupWindow()
     }
     
     private func setupWindow() {
         guard let window = window else { return }
         
         window.title = "MyNotch Settings"
-        window.titlebarAppearsTransparent = false
-        window.titleVisibility = .visible
-        window.toolbarStyle = .unified
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.appearance = NSAppearance(named: .darkAqua)
         window.isMovableByWindowBackground = true
         
         // Make it behave like a regular app window with proper Spaces support
@@ -56,11 +54,6 @@ class SettingsWindowController: NSWindowController {
         // Configure window to be a standard document-style window
         window.isRestorable = true
         window.identifier = NSUserInterfaceItemIdentifier("MyNotchSettingsWindow")
-        
-        // Create the SwiftUI content
-        let settingsView = SettingsView(updaterController: updaterController)
-        let hostingView = NSHostingView(rootView: settingsView)
-        window.contentView = hostingView
         
         // Handle window closing
         window.delegate = self
@@ -77,6 +70,11 @@ class SettingsWindowController: NSWindowController {
             window?.makeKeyAndOrderFront(nil)
             return
         }
+        
+        // Contenu créé à l'ouverture et libéré à la fermeture : rien ne tourne fenêtre fermée.
+        // La page s'ouvre sur la première rubrique ; l'aperçu doit montrer la même.
+        if let first = NotchViews.enabled.first { BoringViewCoordinator.shared.currentView = first }
+        window?.contentView = NSHostingView(rootView: SettingsView(updaterController: updaterController))
         
         // Show the window with proper ordering
         window?.orderFrontRegardless()
@@ -99,6 +97,7 @@ class SettingsWindowController: NSWindowController {
     
     private func relinquishFocus() {
         window?.orderOut(nil)
+        window?.contentView = nil
         
         // Set app back to accessory mode immediately
         NSApp.setActivationPolicy(.accessory)

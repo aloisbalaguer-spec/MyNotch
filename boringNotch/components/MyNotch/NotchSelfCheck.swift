@@ -4,7 +4,7 @@
 //
 //  Contrôle exécutable (Debug seulement) : MyNotch --notch-check [-cléDeRéglage valeur …]
 //  Affiche la vraie encoche hors écran avec des données d'exemple, vérifie sa géométrie et
-//  enregistre des images dans le dossier temporaire de l'app. N'écrit aucun réglage.
+//  enregistre des images dans le dossier temporaire de l'app. Les réglages modifiés pour l'essai sont remis à la fin.
 //
 
 #if DEBUG
@@ -22,13 +22,16 @@ enum NotchSelfCheck {
         Task {
             checkRules()
             await checkNotch()
+            await checkSettings()
+            // Avec des réglages passés en argument, ils masqueraient ceux des profils.
+            if CommandLine.arguments.count == 2 { await checkProfiles() }
             print(failures == 0 ? "CHECK OK" : "CHECK ECHEC \(failures)")
             fflush(stdout)
             exit(failures == 0 ? 0 : 1)
         }
     }
 
-    private static func expect(_ condition: Bool, _ name: String) {
+    static func expect(_ condition: Bool, _ name: String) {
         print("\(condition ? "ok   " : "ECHEC") \(name)")
         if !condition { failures += 1 }
     }
@@ -47,6 +50,14 @@ enum NotchSelfCheck {
         expect(opened([.music, .shelf]) == .music, "calendrier désactivé -> premier onglet")
         expect(opened(shelf: true) == .shelf, "étagère prioritaire si demandé")
         expect(opened(playing: true, last: true) == .shelf, "dernier onglet si demandé")
+
+        expect(
+            NotchViews.normalized([.shelf, .shelf]) == [.shelf, .music, .calendar],
+            "ordre complété et sans doublon")
+        expect(
+            NotchViews.enabled(order: [.shelf, .calendar, .music], music: false, calendar: true, shelf: true)
+                == [.shelf, .calendar], "ordre choisi respecté, musique masquable")
+        expect(NotchProfiles.uniqueName("Cours", among: ["Cours", "Cours 2"]) == "Cours 3", "nom de copie libre")
 
         let sides = MusicControls.sides(of: [.favorite, .none, .previous, .playPause, .next])
         expect(sides.left == [.favorite, .previous] && sides.right == [.next], "boutons répartis autour de lecture")
@@ -104,12 +115,13 @@ enum NotchSelfCheck {
         await pause(0.1)
         save(host, "mi-geste")
 
-        BoringViewCoordinator.shared.currentView = .music
+        let first = NotchViews.enabled.first ?? .music, final = NotchViews.enabled.last ?? .shelf
+        BoringViewCoordinator.shared.currentView = first
         pager.contentView.scroll(to: .zero)
         await pause(0.5)
 
         // Clic sur un onglet : le défilement doit passer par des positions intermédiaires.
-        BoringViewCoordinator.shared.currentView = .shelf
+        BoringViewCoordinator.shared.currentView = final
         var offsets: [CGFloat] = []
         for _ in 0..<40 {
             await pause(1.0 / 60)
@@ -121,6 +133,8 @@ enum NotchSelfCheck {
         expect(offsets.contains { $0 > 0.1 && $0 < last - 0.1 }, "le clic fait glisser les pages")
         expect(abs(pager.contentView.bounds.minX / width - last) < 0.01, "le clic arrive sur l'onglet")
         expect(zip(offsets, offsets.dropFirst()).allSatisfy { $0 <= $1 + 0.01 }, "aucun rebond")
+        BoringViewCoordinator.shared.currentView = .shelf
+        await pause(0.6)
         save(host, "etagere")
 
         // Étagère remplie : seulement si elle est vide, puis remise à vide.
@@ -143,13 +157,20 @@ enum NotchSelfCheck {
         vm.close()
         await pause(1)
         save(host, "referme")
+        vm.open(on: .calendar)
+        await pause(0.8)
+        if let pager = horizontalScroll(in: host) {
+            let page = pager.contentView.bounds.minX / max(1, pager.contentView.bounds.width)
+            let expected = NotchViews.enabled.firstIndex(of: .calendar) ?? 0
+            expect(abs(page - CGFloat(expected)) < 0.01, "ouverture directe sur Calendrier")
+        }
     }
 
-    private static func pause(_ seconds: Double) async {
+    static func pause(_ seconds: Double) async {
         try? await Task.sleep(for: .seconds(seconds))
     }
 
-    private static func horizontalScroll(in view: NSView) -> NSScrollView? {
+    static func horizontalScroll(in view: NSView) -> NSScrollView? {
         if let scroll = view as? NSScrollView,
             (scroll.documentView?.frame.width ?? 0) > scroll.contentView.bounds.width + 1
         {
@@ -158,12 +179,20 @@ enum NotchSelfCheck {
         return view.subviews.lazy.compactMap(horizontalScroll).first
     }
 
-    private static func save(_ view: NSView, _ name: String) {
+    static func horizontalScrolls(in view: NSView) -> [NSScrollView] {
+        let nested = view.subviews.flatMap(horizontalScrolls)
+        guard let scroll = view as? NSScrollView,
+            (scroll.documentView?.frame.width ?? 0) > scroll.contentView.bounds.width + 1
+        else { return nested }
+        return [scroll] + nested
+    }
+
+    static func save(_ view: NSView, _ name: String) {
         guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
             return expect(false, "image \(name)")
         }
         view.cacheDisplay(in: view.bounds, to: bitmap)
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("notch-\(name).png")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("notch-\(ProcessInfo.processInfo.processIdentifier)-\(name).png")
         do {
             try bitmap.representation(using: .png, properties: [:])?.write(to: url)
             print("image", url.path)
@@ -172,7 +201,7 @@ enum NotchSelfCheck {
         }
     }
 
-    private static func sampleMusic() {
+    static func sampleMusic() {
         let music = MusicManager.shared
         music.songTitle = "Titre du morceau"
         music.artistName = "Artiste"
@@ -189,7 +218,7 @@ enum NotchSelfCheck {
         }
     }
 
-    private static func sampleEvents() {
+    static func sampleEvents() {
         let calendar = CalendarModel(
             id: "exemple", account: "", title: "Études", color: .systemTeal, isSubscribed: false,
             isReminder: false)

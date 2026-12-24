@@ -33,6 +33,8 @@ struct ContentView: View {
     @State private var haptics: Bool = false
 
     @Default(.showNotHumanFace) var showNotHumanFace
+    @Default(.panelSize) private var panelSize
+    @Default(.tabBarStyle) private var tabBarStyle
     @Default(.closedLeftSlot) private var closedLeftSlot
     @Default(.closedRightSlot) private var closedRightSlot
 
@@ -211,6 +213,8 @@ struct ContentView: View {
         .background(dragDetector)
         .preferredColorScheme(.dark)
         .environmentObject(vm)
+        .onChange(of: panelSize) { withAnimation(animationSpring) { vm.refreshOpenSize() } }
+        .onChange(of: tabBarStyle) { withAnimation(animationSpring) { vm.refreshOpenSize() } }
         .onChange(of: vm.anyDropZoneTargeting) { _, isTargeted in
             anyDropDebounceTask?.cancel()
 

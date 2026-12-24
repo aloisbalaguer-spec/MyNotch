@@ -184,8 +184,6 @@ extension Defaults.Keys {
     static let mediaController = Key<MediaControllerType>("mediaController", default: defaultMediaController)
     
     // MARK: Advanced Settings
-    static let useCustomAccentColor = Key<Bool>("useCustomAccentColor", default: false)
-    static let customAccentColorData = Key<Data?>("customAccentColorData", default: nil)
     // Show or hide the title bar
     static let hideTitleBar = Key<Bool>("hideTitleBar", default: true)
     
