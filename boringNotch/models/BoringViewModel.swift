@@ -199,6 +199,8 @@ class BoringViewModel: NSObject, ObservableObject {
             coordinator.currentView = NotchViews.contextual(
                 enabled: enabled, current: coordinator.currentView,
                 isPlaying: MusicManager.shared.isPlaying,
+                isTiming: NotchClock.shared.isTiming,
+                isStopwatchOnly: NotchClock.shared.runningTool == .stopwatch,
                 prefersShelf: Defaults[.openShelfByDefault] && !ShelfStateViewModel.shared.isEmpty,
                 remembersLast: coordinator.openLastTabByDefault)
         }

@@ -12,14 +12,7 @@ import SwiftUI
 struct ContentPage: View {
     let scroll: PageScroll
 
-    @Default(.moduleOrder) private var order
-    @Default(.showMusic) private var showMusic
-    @Default(.showCalendar) private var showCalendar
-    @Default(.boringShelf) private var showShelf
-
-    private var modules: [NotchViews] {
-        NotchViews.enabled(order: order, music: showMusic, calendar: showCalendar, shelf: showShelf)
-    }
+    @EnabledModules private var modules
 
     var body: some View {
         if modules.isEmpty {
@@ -52,6 +45,10 @@ struct ContentPage: View {
         switch module {
         case .music: MusicSection()
         case .calendar: CalendarSection()
+        case .timer: TimersSection()
+        case .stopwatch: StopwatchSection()
+        case .weather: WeatherSection()
+        case .bluetooth: BluetoothSection()
         case .shelf: ShelfSection()
         }
     }

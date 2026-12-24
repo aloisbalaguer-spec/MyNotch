@@ -46,6 +46,13 @@ struct ExpandedItem {
     var browser: BrowserType = .chromium
 }
 
+/// Annonce courte dans l'encoche fermée : fin de minuteur, appareil connecté…
+struct NotchNotice: Equatable {
+    let icon: String
+    let title: String
+    let detail: String
+}
+
 @MainActor
 class BoringViewCoordinator: ObservableObject {
     static let shared = BoringViewCoordinator()
@@ -277,6 +284,19 @@ class BoringViewCoordinator: ObservableObject {
         }
     }
     
+    @Published private(set) var notice: NotchNotice?
+    private var noticeTask: Task<Void, Never>?
+
+    func announce(_ newNotice: NotchNotice, for duration: TimeInterval) {
+        noticeTask?.cancel()
+        withAnimation(NotchTheme.openAnimation) { notice = newNotice }
+        noticeTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(duration))
+            guard !Task.isCancelled else { return }
+            withAnimation(NotchTheme.openAnimation) { self?.notice = nil }
+        }
+    }
+
     func showEmpty() {
         currentView = .music
     }

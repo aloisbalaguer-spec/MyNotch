@@ -332,6 +332,8 @@ struct MusicControls: View {
 
 private struct NextEventTile: View {
     @ObservedObject private var calendarManager = CalendarManager.shared
+    private let weather = WeatherManager.shared
+    @Default(.showWeather) private var showWeather
     @State private var event: EventModel?
     @Environment(\.notchScale) private var scale
 
@@ -347,6 +349,7 @@ private struct NextEventTile: View {
                     .font(.system(size: 13 * scale)).foregroundStyle(NotchTheme.secondary)
             }
             Spacer(minLength: 0)
+            if showWeather, weather.report != nil { WeatherSlot() }
         }
         .padding(.vertical, 11 * scale)
         .padding(.horizontal, 13 * scale)

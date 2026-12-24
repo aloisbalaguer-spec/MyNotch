@@ -14,6 +14,8 @@ struct ClosedNotchLayout {
     let left: ClosedSlot
     let right: ClosedSlot
     let isMusicVisible: Bool
+    let isTimerVisible: Bool
+    let isWeatherVisible: Bool
     let height: CGFloat
 
     static let spacing: CGFloat = 8
@@ -21,6 +23,8 @@ struct ClosedNotchLayout {
     func isVisible(_ slot: ClosedSlot) -> Bool {
         switch slot {
         case .artwork, .visualizer: return isMusicVisible
+        case .timer: return isTimerVisible
+        case .weather: return isWeatherVisible
         case .battery: return true
         case .none: return false
         }
@@ -28,7 +32,12 @@ struct ClosedNotchLayout {
 
     private func width(_ slot: ClosedSlot) -> CGFloat {
         guard isVisible(slot) else { return 0 }
-        return slot == .battery ? 38 : max(0, height - 12)
+        switch slot {
+        case .battery: return 38
+        case .timer: return 62
+        case .weather: return 44
+        case .artwork, .visualizer, .none: return max(0, height - 12)
+        }
     }
 
     var sideWidth: CGFloat { max(width(left), width(right)) }
@@ -74,6 +83,10 @@ struct ClosedNotchView: View {
                     }
                 }
                 .frame(width: side, height: side)
+            case .timer:
+                TimerSlot()
+            case .weather:
+                WeatherSlot()
             case .battery:
                 Text(verbatim: "\(Int(batteryModel.levelBattery)) %")
                     .font(.system(size: 12, weight: .semibold).monospacedDigit())

@@ -14,6 +14,7 @@ struct SettingsView: View {
     static let pageSpace = "settingsPage"
 
     let updaterController: SPUStandardUpdaterController?
+    private let startModule: NotchViews?
     @State private var motion: SettingsMotion
 
     @ObservedObject private var coordinator = BoringViewCoordinator.shared
@@ -24,7 +25,8 @@ struct SettingsView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @MainActor
-    init(updaterController: SPUStandardUpdaterController? = nil, motion: SettingsMotion? = nil) {
+    init(updaterController: SPUStandardUpdaterController? = nil, motion: SettingsMotion? = nil, startModule: NotchViews? = nil) {
+        self.startModule = startModule
         self.updaterController = updaterController
         _motion = State(initialValue: motion ?? SettingsMotion())
     }
@@ -60,6 +62,12 @@ struct SettingsView: View {
         .environment(\.notchAccent, notchAccent.color)
         .preferredColorScheme(.dark)
         .ignoresSafeArea()
+        .task {
+            guard let startModule else { return }
+            // Les rubriques doivent être mesurées avant de pouvoir y glisser.
+            try? await Task.sleep(for: .milliseconds(300))
+            show(startModule)
+        }
         .frame(minWidth: 820, minHeight: 560)
     }
 

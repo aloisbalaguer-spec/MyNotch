@@ -23,6 +23,8 @@ struct ContentView: View {
     @ObservedObject var batteryModel = BatteryStatusViewModel.shared
     @ObservedObject var brightnessManager = BrightnessManager.shared
     @ObservedObject var volumeManager = VolumeManager.shared
+    private let clock = NotchClock.shared
+    private let weather = WeatherManager.shared
     @State private var hoverTask: Task<Void, Never>?
     @State private var isHovering: Bool = false
     @State private var anyDropDebounceTask: Task<Void, Never>?
@@ -45,6 +47,7 @@ struct ContentView: View {
             left: closedLeftSlot, right: closedRightSlot,
             isMusicVisible: (musicManager.isPlaying || !musicManager.isPlayerIdle)
                 && coordinator.musicLiveActivityEnabled,
+            isTimerVisible: clock.isTiming, isWeatherVisible: weather.report != nil,
             height: vm.effectiveClosedNotchHeight)
     }
 
@@ -72,7 +75,9 @@ struct ContentView: View {
     private var computedChinWidth: CGFloat {
         var chinWidth: CGFloat = vm.closedNotchSize.width
 
-        if coordinator.expandingView.type == .battery && coordinator.expandingView.show
+        if coordinator.notice != nil && vm.notchState == .closed {
+            chinWidth += 2 * NotchNoticeView.sideWidth
+        } else if coordinator.expandingView.type == .battery && coordinator.expandingView.show
             && vm.notchState == .closed && Defaults[.showPowerStatusNotifications]
         {
             chinWidth = 640
@@ -257,7 +262,13 @@ struct ContentView: View {
                     .padding(.top, 40)
                     Spacer()
                 } else {
-                    if coordinator.expandingView.type == .battery && coordinator.expandingView.show
+                    if let notice = coordinator.notice, vm.notchState == .closed {
+                        NotchNoticeView(
+                            notice: notice, notchWidth: vm.closedNotchSize.width,
+                            height: vm.closedNotchSize.height
+                        )
+                        .transition(.opacity)
+                    } else if coordinator.expandingView.type == .battery && coordinator.expandingView.show
                         && vm.notchState == .closed && Defaults[.showPowerStatusNotifications]
                     {
                         HStack(spacing: 0) {

@@ -43,6 +43,18 @@ enum NotchProfiles {
         Defaults.Keys.shelfLayout.name, Defaults.Keys.showShelfDropZone.name,
         Defaults.Keys.showShelfShare.name, Defaults.Keys.closedLeftSlot.name,
         Defaults.Keys.closedRightSlot.name, Defaults.Keys.showPowerStatusNotifications.name,
+        Defaults.Keys.showTimer.name, Defaults.Keys.showStopwatch.name, Defaults.Keys.showWeather.name,
+        Defaults.Keys.showBluetooth.name, Defaults.Keys.timeTools.name, Defaults.Keys.timerLayout.name,
+        Defaults.Keys.stopwatchLayout.name, Defaults.Keys.timerPresets.name,
+        Defaults.Keys.showTimerPresets.name, Defaults.Keys.showTimerEnd.name,
+        Defaults.Keys.showLaps.name, Defaults.Keys.showHundredths.name,
+        Defaults.Keys.pomodoroWork.name, Defaults.Keys.pomodoroBreak.name,
+        Defaults.Keys.pomodoroLongBreak.name, Defaults.Keys.timerSound.name,
+        Defaults.Keys.weatherLayout.name, Defaults.Keys.showMinMax.name,
+        Defaults.Keys.showFeelsLike.name, Defaults.Keys.showRain.name, Defaults.Keys.showWind.name,
+        Defaults.Keys.showWeatherPlace.name, Defaults.Keys.bluetoothLayout.name,
+        Defaults.Keys.showDeviceLevel.name, Defaults.Keys.showDeviceName.name,
+        Defaults.Keys.showTimerNotice.name, Defaults.Keys.showBluetoothNotice.name,
     ]
 
     static let initial: [NotchProfile] = [
@@ -51,8 +63,11 @@ enum NotchProfiles {
             id: "class", name: String(localized: "Class"), icon: "book.fill",
             settings: encode([
                 Defaults.Keys.showMusic.name: false,
+                Defaults.Keys.showWeather.name: false,
+                Defaults.Keys.showBluetooth.name: false,
+                Defaults.Keys.showBluetoothNotice.name: false,
                 Defaults.Keys.notchAccent.name: NotchAccent.sage.rawValue,
-                Defaults.Keys.closedLeftSlot.name: ClosedSlot.none.rawValue,
+                Defaults.Keys.closedLeftSlot.name: ClosedSlot.timer.rawValue,
                 Defaults.Keys.closedRightSlot.name: ClosedSlot.battery.rawValue,
                 Defaults.Keys.showPowerStatusNotifications.name: false,
             ]) ?? Data()),
@@ -60,6 +75,8 @@ enum NotchProfiles {
             id: "evening", name: String(localized: "Evening"), icon: "moon.fill",
             settings: encode([
                 Defaults.Keys.showCalendar.name: false,
+                Defaults.Keys.showTimer.name: false,
+                Defaults.Keys.boringShelf.name: false,
                 Defaults.Keys.notchAccent.name: NotchAccent.lavender.rawValue,
                 Defaults.Keys.musicLayout.name: MusicLayout.centered.rawValue,
             ]) ?? Data()),

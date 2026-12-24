@@ -59,7 +59,8 @@ class SettingsWindowController: NSWindowController {
         window.delegate = self
     }
     
-    func showWindow() {
+    /// `module` : rubrique de la page Contenu à montrer.
+    func showWindow(on module: NotchViews? = nil) {
         // Set app to regular mode first
         NSApp.setActivationPolicy(.regular)
         
@@ -74,7 +75,8 @@ class SettingsWindowController: NSWindowController {
         // Contenu créé à l'ouverture et libéré à la fermeture : rien ne tourne fenêtre fermée.
         // La page s'ouvre sur la première rubrique ; l'aperçu doit montrer la même.
         if let first = NotchViews.enabled.first { BoringViewCoordinator.shared.currentView = first }
-        window?.contentView = NSHostingView(rootView: SettingsView(updaterController: updaterController))
+        window?.contentView = NSHostingView(
+            rootView: SettingsView(updaterController: updaterController, startModule: module))
         
         // Show the window with proper ordering
         window?.orderFrontRegardless()

@@ -74,8 +74,9 @@ final class SettingsMotion {
     let progress = PagerProgress()
     @ObservationIgnored let scrolls = Dictionary(
         uniqueKeysWithValues: SettingsPage.allCases.map { ($0, PageScroll()) })
-    /// Vrai pendant un glissement vers une rubrique : la lecture de la rubrique attend l'arrivée.
-    @ObservationIgnored private var isGliding = false
+    /// Vrai après un clic sur une rubrique, jusqu'au prochain geste : en bas de page, deux rubriques
+    /// sont visibles ensemble et c'est celle qu'on a choisie qui doit rester sélectionnée.
+    @ObservationIgnored private var isPinned = false
 
     func scroll(_ page: SettingsPage) -> PageScroll { scrolls[page]! }
 
@@ -127,17 +128,15 @@ final class SettingsMotion {
         let isFirst = content.sectionTops.values.min() == top
         let target = isFirst ? 0 : top - height - Self.pageBarHeight - Self.subBarHeight
         let isAnimated = Defaults[.settingsSlideToSection] && !reduceMotion
-        isGliding = true
-        content.scroller.glide(to: target, duration: isAnimated ? 0.7 : 0) { [weak self] in
-            self?.isGliding = false
-        }
+        isPinned = true
+        content.scroller.glide(to: target, duration: isAnimated ? 0.7 : 0) {}
     }
 
-    func userDidScroll() { isGliding = false }
+    func userDidScroll() { isPinned = false }
 
     /// Rubrique lue : la ligne de lecture descend avec la page, pour que la dernière soit atteignable.
     func readSection(openHeight: CGFloat) -> NotchViews? {
-        guard !isGliding, page == .content else { return nil }
+        guard !isPinned, page == .content else { return nil }
         let content = scroll(.content)
         let header = currentStage(openHeight: openHeight, shrinks: Defaults[.settingsPreviewShrink]).height
             + Self.pageBarHeight + Self.subBarHeight

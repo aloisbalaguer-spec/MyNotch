@@ -68,13 +68,9 @@ private struct StageBackground: View {
 private struct ModuleBar: View {
     let onSelect: (NotchViews) -> Void
     @ObservedObject private var coordinator = BoringViewCoordinator.shared
-    @Default(.moduleOrder) private var order
-    @Default(.showMusic) private var music
-    @Default(.showCalendar) private var calendar
-    @Default(.boringShelf) private var shelf
+    @EnabledModules private var modules
 
     var body: some View {
-        let modules = NotchViews.enabled(order: order, music: music, calendar: calendar, shelf: shelf)
         if !modules.isEmpty {
             SlidingSegment(
                 items: modules.map { SegmentOption($0, $0.label) }, selection: coordinator.currentView, onSelect: onSelect)
@@ -111,7 +107,7 @@ struct NotchPreview: View {
 
     private var closedLayout: ClosedNotchLayout {
         ClosedNotchLayout(
-            left: closedLeftSlot, right: closedRightSlot, isMusicVisible: true,
+            left: closedLeftSlot, right: closedRightSlot, isMusicVisible: true, isTimerVisible: true, isWeatherVisible: true,
             height: vm.closedNotchSize.height)
     }
 

@@ -241,6 +241,23 @@ final class XPCHelperClient: NSObject {
             return false
         }
     }
+
+    // MARK: - Bluetooth
+
+    nonisolated func bluetoothReport() async -> Data? {
+        do {
+            let service = await MainActor.run {
+                ensureRemoteService()
+            }
+            return try await service.withContinuation { service, continuation in
+                service.bluetoothReport { report in
+                    continuation.resume(returning: report)
+                }
+            }
+        } catch {
+            return nil
+        }
+    }
 }
 
 extension Notification.Name {

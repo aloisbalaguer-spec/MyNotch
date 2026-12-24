@@ -288,6 +288,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
         #endif
 
+        WeatherManager.shared.start()
+        BluetoothManager.shared.start()
+
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(screenConfigurationDidChange),

@@ -14,10 +14,7 @@ struct OpenNotchView: View {
     @ObservedObject private var webcamManager = WebcamManager.shared
     @State private var progress = PagerProgress()
 
-    @Default(.showCalendar) private var showCalendar
-    @Default(.boringShelf) private var showShelf
-    @Default(.showMusic) private var showMusic
-    @Default(.moduleOrder) private var moduleOrder
+    @EnabledModules private var modules
     @Environment(\.isNotchPreview) private var isPreview
     @Default(.tabBarStyle) private var tabBarStyle
     @Default(.panelSize) private var panelSize
@@ -25,11 +22,6 @@ struct OpenNotchView: View {
     @Default(.showMirror) private var showMirror
     @Default(.moduleAccents) private var moduleAccents
     @Default(.notchAccent) private var notchAccent
-
-    private var modules: [NotchViews] {
-        NotchViews.enabled(
-            order: moduleOrder, music: showMusic, calendar: showCalendar, shelf: showShelf)
-    }
 
     private var isCameraShown: Bool {
         !isPreview && showMirror && webcamManager.cameraAvailable && vm.isCameraExpanded
@@ -64,6 +56,7 @@ struct OpenNotchView: View {
                     pane(module)
                         .padding(.horizontal, 18)
                         .environment(\.notchAccent, module.accent)
+                        .tint(module.accent)
                 }
                 .id(modules)
                 }
@@ -100,6 +93,10 @@ struct OpenNotchView: View {
         switch module {
         case .music: MusicPane()
         case .calendar: CalendarView()
+        case .timer: TimersPane()
+        case .stopwatch: StopwatchPane()
+        case .weather: WeatherPane()
+        case .bluetooth: BluetoothPane()
         case .shelf: ShelfView()
         }
     }

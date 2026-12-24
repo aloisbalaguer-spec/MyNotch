@@ -23,6 +23,8 @@ struct AlertsPage: View {
 
     var body: some View {
         SettingsToggle("Charger plugged or unplugged", key: .showPowerStatusNotifications)
+        SettingsToggle("Bluetooth device connected", key: .showBluetoothNotice)
+        SettingsToggle("Timer finished", detail: "Timer and Pomodoro", key: .showTimerNotice)
         SettingsRow(title: "Volume and brightness", detail: "Replaces the macOS display") {
             if isAccessibilityAuthorized {
                 Toggle("Volume and brightness", isOn: $hudReplacement).labelsHidden().toggleStyle(.switch)

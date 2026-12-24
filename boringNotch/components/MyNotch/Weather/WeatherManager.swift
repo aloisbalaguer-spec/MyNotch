@@ -1,0 +1,409 @@
+//
+//  WeatherManager.swift
+//  MyNotch
+//
+//  Météo Open-Meteo (gratuite, sans compte, données CC BY 4.0). Rien n'est envoyé tant qu'un
+//  lieu n'est pas choisi ; la position est arrondie à environ 1 km avant l'envoi.
+//
+
+import CoreLocation
+import Defaults
+import Foundation
+import SwiftUI
+import os
+
+struct WeatherPlace: Codable, Equatable, Defaults.Serializable {
+    /// Vide pour la position actuelle.
+    let name: String
+    let latitude: Double
+    let longitude: Double
+}
+
+enum WeatherUnit: String, CaseIterable, Identifiable, Defaults.Serializable {
+    case celsius, fahrenheit
+
+    var id: String { rawValue }
+    var label: LocalizedStringKey { self == .celsius ? "°C" : "°F" }
+
+    func format(_ celsius: Double) -> String {
+        "\(Int((self == .celsius ? celsius : celsius * 9 / 5 + 32).rounded()))°"
+    }
+}
+
+enum WeatherLayout: String, CaseIterable, Identifiable, Defaults.Serializable {
+    case hours, details, days
+
+    var id: String { rawValue }
+
+    var label: LocalizedStringKey {
+        switch self {
+        case .hours: return "By hour"
+        case .details: return "Details"
+        case .days: return "By day"
+        }
+    }
+}
+
+extension Defaults.Keys {
+    static let showWeather = Key<Bool>("showWeather", default: true)
+    static let weatherPlace = Key<WeatherPlace?>("weatherPlace", default: nil)
+    static let weatherFollowsLocation = Key<Bool>("weatherFollowsLocation", default: false)
+    static let weatherUnit = Key<WeatherUnit>("weatherUnit", default: .celsius)
+    static let weatherLayout = Key<WeatherLayout>("weatherLayout", default: .hours)
+    static let showMinMax = Key<Bool>("showMinMax", default: true)
+    static let showFeelsLike = Key<Bool>("showFeelsLike", default: false)
+    static let showRain = Key<Bool>("showRain", default: false)
+    static let showWind = Key<Bool>("showWind", default: false)
+    static let showWeatherPlace = Key<Bool>("showWeatherPlace", default: false)
+}
+
+// MARK: - Données
+
+struct WeatherReport: Equatable {
+    struct Hour: Equatable { let date: Date, temperature: Double, sky: Sky, rain: Int }
+    struct Day: Equatable { let date: Date, low: Double, high: Double, sky: Sky }
+
+    /// Code météo de l'OMM.
+    struct Sky: Equatable {
+        let code: Int
+        let isDay: Bool
+
+        var symbol: String {
+            switch code {
+            case 0: return isDay ? "sun.max.fill" : "moon.stars.fill"
+            case 1, 2: return isDay ? "cloud.sun.fill" : "cloud.moon.fill"
+            case 45, 48: return "cloud.fog.fill"
+            case 51...57: return "cloud.drizzle.fill"
+            case 61...67, 80...82: return "cloud.rain.fill"
+            case 71...77, 85, 86: return "cloud.snow.fill"
+            case 95...99: return "cloud.bolt.rain.fill"
+            default: return "cloud.fill"
+            }
+        }
+
+        var label: LocalizedStringKey {
+            switch code {
+            case 0: return "Clear sky"
+            case 1, 2: return "Partly cloudy"
+            case 45, 48: return "Fog"
+            case 51...57: return "Drizzle"
+            case 61...67, 80...82: return "Rain"
+            case 71...77, 85, 86: return "Snow"
+            case 95...99: return "Thunderstorm"
+            default: return "Cloudy"
+            }
+        }
+    }
+
+    let date: Date
+    let temperature: Double
+    let feelsLike: Double
+    let wind: Double
+    let sky: Sky
+    let hours: [Hour]
+    let days: [Day]
+
+    /// Les prochaines heures, de deux en deux.
+    func nextHours(_ count: Int, after now: Date = Date()) -> [Hour] {
+        let upcoming = hours.filter { $0.date > now }
+        return stride(from: 0, to: upcoming.count, by: 2).prefix(count).map { upcoming[$0] }
+    }
+
+    var today: Day? { days.first }
+
+    /// Risque de pluie de l'heure en cours.
+    func rain(at now: Date = Date()) -> Int? { hours.last { $0.date <= now }?.rain ?? hours.first?.rain }
+}
+
+/// Réponse d'Open-Meteo ; le service peut laisser des trous dans ses listes.
+private struct ForecastResponse: Decodable {
+    struct Current: Decodable {
+        let time: TimeInterval, temperature_2m: Double, apparent_temperature: Double
+        let weather_code: Int, wind_speed_10m: Double, is_day: Int
+    }
+    struct Hourly: Decodable {
+        let time: [TimeInterval], temperature_2m: [Double?], weather_code: [Int?]
+        let precipitation_probability: [Int?], is_day: [Int?]
+    }
+    struct Daily: Decodable {
+        let time: [TimeInterval], weather_code: [Int?]
+        let temperature_2m_max: [Double?], temperature_2m_min: [Double?]
+    }
+    let current: Current, hourly: Hourly, daily: Daily
+}
+
+extension WeatherReport {
+    init(json: Data) throws {
+        let response = try JSONDecoder().decode(ForecastResponse.self, from: json)
+        let now = response.current, hourly = response.hourly, daily = response.daily
+        func value<T>(_ list: [T?], _ index: Int) -> T? { list.indices.contains(index) ? list[index] : nil }
+
+        date = Date(timeIntervalSince1970: now.time)
+        temperature = now.temperature_2m
+        feelsLike = now.apparent_temperature
+        wind = now.wind_speed_10m
+        sky = Sky(code: now.weather_code, isDay: now.is_day == 1)
+        hours = hourly.time.indices.compactMap { index in
+            guard let temperature = value(hourly.temperature_2m, index),
+                let code = value(hourly.weather_code, index)
+            else { return nil }
+            return Hour(
+                date: Date(timeIntervalSince1970: hourly.time[index]), temperature: temperature,
+                sky: Sky(code: code, isDay: value(hourly.is_day, index) != 0),
+                rain: value(hourly.precipitation_probability, index) ?? 0)
+        }
+        days = daily.time.indices.compactMap { index in
+            guard let low = value(daily.temperature_2m_min, index),
+                let high = value(daily.temperature_2m_max, index),
+                let code = value(daily.weather_code, index)
+            else { return nil }
+            return Day(
+                date: Date(timeIntervalSince1970: daily.time[index]), low: low, high: high,
+                sky: Sky(code: code, isDay: true))
+        }
+    }
+
+    /// Exemple montré dans l'aperçu des réglages tant qu'aucun lieu n'est choisi.
+    static var sample: WeatherReport {
+        let now = Date(), codes = [2, 1, 3, 61, 0, 2]
+        let hours: [Hour] = (0..<12).map { index in
+            let date = now.addingTimeInterval(TimeInterval(index * 3600))
+            return Hour(
+                date: date, temperature: Double(11 - index / 2),
+                sky: Sky(code: codes[index / 2], isDay: true), rain: 20)
+        }
+        let days: [Day] = codes.indices.map { index in
+            let date = now.addingTimeInterval(TimeInterval(index * 86_400))
+            return Day(
+                date: date, low: Double(4 + index % 3), high: Double(11 - index % 4),
+                sky: Sky(code: codes[index], isDay: true))
+        }
+        return WeatherReport(
+            date: now, temperature: 9, feelsLike: 7, wind: 14, sky: Sky(code: 2, isDay: true),
+            hours: hours, days: days)
+    }
+}
+
+// MARK: - Service
+
+@MainActor
+@Observable
+final class WeatherManager {
+    static let shared = WeatherManager()
+
+    enum Problem { case unreachable, locationDenied }
+
+    private(set) var report: WeatherReport?
+    private(set) var problem: Problem?
+    private(set) var isLoading = false
+
+    private static let refreshInterval: TimeInterval = 20 * 60
+    /// Au-delà, une vieille météo induirait en erreur : on ne l'affiche plus.
+    private static let maximumAge: TimeInterval = 3 * 3600
+    @ObservationIgnored private var loadedAt = Date.distantPast
+    @ObservationIgnored private var attemptedAt = Date.distantPast
+    @ObservationIgnored private var loop: Task<Void, Never>?
+    @ObservationIgnored private let locator = Locator()
+    @ObservationIgnored private let logger = Logger(subsystem: bundleIdentifier, category: "météo")
+    @ObservationIgnored private let session: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 15
+        return URLSession(configuration: configuration)
+    }()
+
+    var hasPlace: Bool { Defaults[.weatherPlace] != nil }
+
+    private var isNeeded: Bool {
+        hasPlace
+            && (Defaults[.showWeather]
+                || [Defaults[.closedLeftSlot], Defaults[.closedRightSlot]].contains(.weather))
+    }
+
+    func start() {
+        loop = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.refreshIfNeeded()
+                try? await Task.sleep(for: .seconds(300))
+            }
+        }
+    }
+
+    func refreshIfNeeded() async {
+        if Date().timeIntervalSince(loadedAt) > Self.maximumAge { report = nil }
+        // Après un échec, le prochain essai attend une minute.
+        guard isNeeded, Date().timeIntervalSince(loadedAt) > Self.refreshInterval,
+            Date().timeIntervalSince(attemptedAt) > 60
+        else { return }
+        await refresh()
+    }
+
+    func refresh() async {
+        guard !isLoading else { return }
+        isLoading = true
+        attemptedAt = Date()
+        defer { isLoading = false }
+        if Defaults[.weatherFollowsLocation] { await updateLocation() }
+        guard let place = Defaults[.weatherPlace] else { return }
+        do {
+            let json = try await fetch(Self.forecastURL(for: place))
+            let loaded = try WeatherReport(json: json)
+            // Le lieu a pu changer pendant le chargement.
+            guard place == Defaults[.weatherPlace] else {
+                isLoading = false
+                return await refresh()
+            }
+            report = loaded
+            loadedAt = Date()
+            problem = nil
+        } catch {
+            logger.error("Météo indisponible : \(error.localizedDescription)")
+            problem = .unreachable
+        }
+    }
+
+    // MARK: Lieu
+
+    func choose(_ place: WeatherPlace) async {
+        Defaults[.weatherFollowsLocation] = false
+        Defaults[.weatherPlace] = place
+        report = nil
+        loadedAt = .distantPast
+        // Une demande de position restée sans réponse ne doit pas bloquer la ville choisie.
+        locator.cancel()
+        await refresh()
+    }
+
+    func useCurrentLocation() async {
+        Defaults[.weatherFollowsLocation] = true
+        report = nil
+        loadedAt = .distantPast
+        await refresh()
+    }
+
+    func forgetPlace() {
+        Defaults.reset(.weatherPlace, .weatherFollowsLocation)
+        report = nil
+        problem = nil
+        loadedAt = .distantPast
+    }
+
+    private func updateLocation() async {
+        do {
+            let found = try await locator.locate()
+            guard Defaults[.weatherFollowsLocation] else { return }
+            let place = Self.rounded(name: "", found.latitude, found.longitude)
+            if place != Defaults[.weatherPlace] { Defaults[.weatherPlace] = place }
+            if problem == .locationDenied { problem = nil }
+        } catch {
+            guard Defaults[.weatherFollowsLocation] else { return }
+            logger.error("Position indisponible : \(error.localizedDescription)")
+            // La dernière position connue reste utilisable.
+            problem = .locationDenied
+        }
+    }
+
+    static func rounded(name: String, _ latitude: Double, _ longitude: Double) -> WeatherPlace {
+        WeatherPlace(
+            name: name, latitude: (latitude * 100).rounded() / 100,
+            longitude: (longitude * 100).rounded() / 100)
+    }
+
+    func search(_ text: String) async throws -> [WeatherPlace] {
+        struct Response: Decodable {
+            struct Place: Decodable {
+                let name: String, admin1: String?, country: String?, latitude: Double, longitude: Double
+            }
+            let results: [Place]?
+        }
+        let query = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard query.count >= 2 else { return [] }
+        let url = Self.url(
+            "https://geocoding-api.open-meteo.com/v1/search",
+            [
+                "name": query, "count": "4", "format": "json",
+                "language": Locale.current.language.languageCode?.identifier ?? "en",
+            ])
+        let response = try JSONDecoder().decode(Response.self, from: await fetch(url))
+        return (response.results ?? []).map { place in
+            let name = [place.name, place.admin1, place.country].compactMap { $0 }
+                .reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+            return Self.rounded(name: name.joined(separator: ", "), place.latitude, place.longitude)
+        }
+    }
+
+    // MARK: Réseau
+
+    static func forecastURL(for place: WeatherPlace) -> URL? {
+        url(
+            "https://api.open-meteo.com/v1/forecast",
+            [
+                "latitude": String(place.latitude), "longitude": String(place.longitude),
+                "current": "temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day",
+                "hourly": "temperature_2m,weather_code,precipitation_probability,is_day",
+                "daily": "weather_code,temperature_2m_max,temperature_2m_min",
+                "timezone": "auto", "timeformat": "unixtime", "forecast_days": "6",
+            ])
+    }
+
+    private static func url(_ base: String, _ query: [String: String]) -> URL? {
+        var components = URLComponents(string: base)
+        components?.queryItems = query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
+        return components?.url
+    }
+
+    private func fetch(_ url: URL?) async throws -> Data {
+        guard let url else { throw URLError(.badURL) }
+        let (data, response) = try await session.data(from: url)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        return data
+    }
+}
+
+/// Une position à la demande, au kilomètre près.
+@MainActor
+private final class Locator: NSObject, @preconcurrency CLLocationManagerDelegate {
+    private let manager = CLLocationManager()
+    private var continuation: CheckedContinuation<CLLocationCoordinate2D, Error>?
+
+    override init() {
+        super.init()
+        manager.delegate = self
+        manager.desiredAccuracy = kCLLocationAccuracyKilometer
+    }
+
+    func locate() async throws -> CLLocationCoordinate2D {
+        guard continuation == nil else { throw CLError(.locationUnknown) }
+        return try await withCheckedThrowingContinuation { continuation in
+            self.continuation = continuation
+            switch manager.authorizationStatus {
+            case .notDetermined: manager.requestWhenInUseAuthorization()
+            case .denied, .restricted: finish(.failure(CLError(.denied)))
+            default: manager.requestLocation()
+            }
+        }
+    }
+
+    func cancel() { finish(.failure(CancellationError())) }
+
+    private func finish(_ result: Result<CLLocationCoordinate2D, Error>) {
+        continuation?.resume(with: result)
+        continuation = nil
+    }
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        guard continuation != nil else { return }
+        switch manager.authorizationStatus {
+        case .notDetermined: break
+        case .denied, .restricted: finish(.failure(CLError(.denied)))
+        default: manager.requestLocation()
+        }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        if let location = locations.last { finish(.success(location.coordinate)) }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        finish(.failure(error))
+    }
+}

@@ -28,6 +28,10 @@ public enum NotchState {
 public enum NotchViews: String, CaseIterable, Identifiable {
     case music
     case calendar
+    case timer
+    case stopwatch
+    case weather
+    case bluetooth
     case shelf
 
     public var id: String { rawValue }
@@ -44,17 +48,6 @@ enum SettingsEnum {
     case extensions
 }
 
-enum DownloadIndicatorStyle: String, Defaults.Serializable {
-    case progress = "Progress"
-    case percentage = "Percentage"
-}
-
-enum DownloadIconStyle: String, Defaults.Serializable {
-    case onlyAppIcon = "Only app icon"
-    case onlyIcon = "Only download icon"
-    case iconAndAppIcon = "Icon and app icon"
-}
-
 enum MirrorShapeEnum: String, Defaults.Serializable {
     case rectangle = "Rectangular"
     case circle = "Circular"
@@ -66,8 +59,3 @@ enum WindowHeightMode: String, Defaults.Serializable {
     case custom = "Custom height"
 }
 
-enum SliderColorEnum: String, CaseIterable, Defaults.Serializable {
-    case white = "White"
-    case albumArt = "Match album art"
-    case accent = "Accent color"
-}

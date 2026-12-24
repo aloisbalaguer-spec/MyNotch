@@ -12,6 +12,7 @@ enum NotchTheme {
     static let text = Color(rgb: 0xF5F5F7)
     static let secondary = Color(rgb: 0xA1A1AA)
     static let positive = Color(rgb: 0x5FD08A)
+    static let negative = Color(rgb: 0xFF8A80)
     static let onAccent = Color(rgb: 0x0B0F14)
     static let tile = Color.white.opacity(0.07)
     static let track = Color.white.opacity(0.12)
@@ -157,7 +158,7 @@ enum PanelSize: String, CaseIterable, Identifiable, Defaults.Serializable {
 }
 
 enum ClosedSlot: String, CaseIterable, Identifiable, Defaults.Serializable {
-    case artwork, visualizer, battery, none
+    case artwork, visualizer, timer, weather, battery, none
 
     var id: String { rawValue }
 
@@ -165,6 +166,8 @@ enum ClosedSlot: String, CaseIterable, Identifiable, Defaults.Serializable {
         switch self {
         case .artwork: return "Artwork"
         case .visualizer: return "Visualizer"
+        case .timer: return "Timers"
+        case .weather: return "Weather"
         case .battery: return "Battery"
         case .none: return "Nothing"
         }
@@ -199,11 +202,31 @@ extension Defaults.Keys {
 
 extension NotchViews: Defaults.Serializable {}
 
+/// Les onglets affichés ; la vue se redessine dès qu'un de ces réglages change.
+@propertyWrapper
+struct EnabledModules: DynamicProperty {
+    @Default(.moduleOrder) private var order
+    @Default(.timeTools) private var tools
+    @Default(.showMusic) private var music
+    @Default(.showCalendar) private var calendar
+    @Default(.showTimer) private var timer
+    @Default(.showStopwatch) private var stopwatch
+    @Default(.showWeather) private var weather
+    @Default(.showBluetooth) private var bluetooth
+    @Default(.boringShelf) private var shelf
+
+    var wrappedValue: [NotchViews] { NotchViews.enabled }
+}
+
 extension NotchViews {
     var label: LocalizedStringKey {
         switch self {
         case .music: return "Music"
         case .calendar: return "Calendar"
+        case .timer: return "Timers"
+        case .stopwatch: return "Stopwatch"
+        case .weather: return "Weather"
+        case .bluetooth: return "Bluetooth"
         case .shelf: return "Shelf"
         }
     }
@@ -212,6 +235,10 @@ extension NotchViews {
         switch self {
         case .music: return "music.note"
         case .calendar: return "calendar"
+        case .timer: return "timer"
+        case .stopwatch: return "stopwatch"
+        case .weather: return "cloud.sun.fill"
+        case .bluetooth: return "airpodspro"
         case .shelf: return "tray.fill"
         }
     }
@@ -226,33 +253,40 @@ extension NotchViews {
         return known + allCases.filter { !known.contains($0) }
     }
 
-    static func enabled(
-        order: [NotchViews] = allCases, music: Bool = true, calendar: Bool, shelf: Bool
-    ) -> [NotchViews] {
-        normalized(order).filter { module in
-            switch module {
-            case .music: return music
-            case .calendar: return calendar
-            case .shelf: return shelf
-            }
+    /// Le réglage qui affiche ou masque ce module.
+    var visibilityKey: Defaults.Key<Bool> {
+        switch self {
+        case .music: return .showMusic
+        case .calendar: return .showCalendar
+        case .timer: return .showTimer
+        case .stopwatch: return .showStopwatch
+        case .weather: return .showWeather
+        case .bluetooth: return .showBluetooth
+        case .shelf: return .boringShelf
         }
     }
 
-    static var enabled: [NotchViews] {
-        enabled(
-            order: Defaults[.moduleOrder], music: Defaults[.showMusic],
-            calendar: Defaults[.showCalendar], shelf: Defaults[.boringShelf])
+    /// Les modules proposés : le chrono n'a son onglet que s'il est séparé du minuteur.
+    static func available(order: [NotchViews], tools: TimeTools) -> [NotchViews] {
+        normalized(order).filter { $0 != .stopwatch || tools == .separate }
     }
 
-    /// Onglet montré à l'ouverture : la musique si elle joue, sinon le calendrier.
+    static var enabled: [NotchViews] {
+        available(order: Defaults[.moduleOrder], tools: Defaults[.timeTools])
+            .filter { Defaults[$0.visibilityKey] }
+    }
+
+    /// Onglet montré à l'ouverture : la musique si elle joue, puis un minuteur en marche, sinon le calendrier.
     static func contextual(
         enabled: [NotchViews], current: NotchViews, isPlaying: Bool,
-        prefersShelf: Bool, remembersLast: Bool
+        isTiming: Bool = false, isStopwatchOnly: Bool = false, prefersShelf: Bool, remembersLast: Bool
     ) -> NotchViews {
         let wanted: [NotchViews?] = [
             remembersLast ? current : nil,
             prefersShelf ? .shelf : nil,
             isPlaying ? .music : nil,
+            isTiming && isStopwatchOnly ? .stopwatch : nil,
+            isTiming ? .timer : nil,
             .calendar,
         ]
         return wanted.compactMap { $0 }.first(where: enabled.contains) ?? enabled.first ?? .music
@@ -335,6 +369,7 @@ struct NotchPressStyle: ButtonStyle {
 /// Capsule teintée, comme les boutons de MyMoney.
 struct NotchCapsuleButton: View {
     let title: LocalizedStringKey
+    var isProminent = false
     let action: () -> Void
 
     @Environment(\.notchAccent) private var accent
@@ -343,10 +378,10 @@ struct NotchCapsuleButton: View {
         Button(action: action) {
             Text(title)
                 .font(.system(size: 12.5, weight: .semibold))
-                .foregroundStyle(accent)
+                .foregroundStyle(isProminent ? NotchTheme.onAccent : accent)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
-                .background(Capsule().fill(accent.opacity(0.15)))
+                .background(Capsule().fill(accent.opacity(isProminent ? 1 : 0.15)))
                 .contentShape(Capsule())
         }
         .buttonStyle(NotchPressStyle())

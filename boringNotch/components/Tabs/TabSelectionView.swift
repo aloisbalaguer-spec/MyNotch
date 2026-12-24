@@ -21,7 +21,9 @@ struct TabSelectionView: View {
     var body: some View {
         HStack(spacing: spacing) {
             ForEach(Array(modules.enumerated()), id: \.element) { index, module in
-                TabItem(module: module, index: index, style: style, progress: progress) {
+                TabItem(
+                    module: module, index: index, style: style, progress: progress, isTextOnly: isTextOnly
+                ) {
                     selection = module
                 }
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(space)) } action: {
@@ -38,7 +40,10 @@ struct TabSelectionView: View {
                 if style != .bottom {
                     // Texte foncé découpé à la forme de la pastille : il suit le doigt au pixel près.
                     HStack(spacing: spacing) {
-                        ForEach(modules) { TabLabel(module: $0, style: style, color: NotchTheme.onAccent) }
+                        ForEach(modules) {
+                            TabLabel(
+                                module: $0, style: style, color: NotchTheme.onAccent, isTextOnly: isTextOnly)
+                        }
                     }
                     .fixedSize()
                     .mask(alignment: .topLeading) { pill }
@@ -52,6 +57,9 @@ struct TabSelectionView: View {
         .background(Capsule().fill(style == .bottom ? .clear : NotchTheme.tile))
     }
 
+    /// Au-delà de cinq onglets, les noms seuls tiennent dans le panneau compact.
+    private var isTextOnly: Bool { style == .names && modules.count > 5 }
+
     private var spacing: CGFloat { style == .bottom ? 6 : 2 }
 }
 
@@ -59,11 +67,14 @@ private struct TabLabel: View {
     let module: NotchViews
     let style: TabBarStyle
     let color: Color
+    let isTextOnly: Bool
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: module.icon)
-                .font(.system(size: style == .bottom ? 16 : 12, weight: .semibold))
+            if !isTextOnly {
+                Image(systemName: module.icon)
+                    .font(.system(size: style == .bottom ? 16 : 12, weight: .semibold))
+            }
             if style == .names {
                 Text(module.label).font(.system(size: 12, weight: .semibold)).fixedSize()
             }
@@ -81,6 +92,7 @@ private struct TabItem: View {
     let index: Int
     let style: TabBarStyle
     let progress: PagerProgress
+    let isTextOnly: Bool
     let action: () -> Void
 
     @Default(.moduleAccents) private var moduleAccents
@@ -92,7 +104,8 @@ private struct TabItem: View {
         Button(action: action) {
             TabLabel(
                 module: module, style: style,
-                color: isActive && style == .bottom ? module.accent : NotchTheme.secondary)
+                color: isActive && style == .bottom ? module.accent : NotchTheme.secondary,
+                isTextOnly: isTextOnly)
         }
         .buttonStyle(.plain)
         .animation(.easeOut(duration: 0.18), value: isActive)

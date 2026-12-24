@@ -110,7 +110,9 @@ extension NotchSelfCheck {
             motion.show(module, openHeight: openHeight, reduceMotion: false)
             await pause(1)
             expect(
-                motion.readSection(openHeight: openHeight) == module, "rubrique \(module.rawValue) atteinte")
+                BoringViewCoordinator.shared.currentView == module, "rubrique \(module.rawValue) gardée")
+            let top = (scroll.sectionTops[module] ?? 0) - scroll.offset
+            expect(top >= -1 && top < scroll.viewportHeight - 60, "rubrique \(module.rawValue) visible")
             let preview = horizontalScrolls(in: host).last
             let page = (preview?.contentView.bounds.minX ?? 0) / max(1, preview?.contentView.bounds.width ?? 1)
             expect(

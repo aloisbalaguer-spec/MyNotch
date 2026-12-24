@@ -14,18 +14,18 @@ import SwiftUI
 struct TabsPage: View {
     @Default(.tabBarStyle) private var tabBarStyle
     @Default(.moduleOrder) private var order
-    @Default(.showMusic) private var showMusic
-    @Default(.showCalendar) private var showCalendar
-    @Default(.boringShelf) private var showShelf
+    @Default(.timeTools) private var timeTools
+    /// Redessine la page quand un onglet est affiché ou masqué.
+    @EnabledModules private var enabledModules
     @ObservedObject private var coordinator = BoringViewCoordinator.shared
 
     var body: some View {
         SettingsRow("Tab bar", selection: $tabBarStyle, label: \.label)
         SettingsSwitch(
-            title: "Reopen on the last tab", detail: "Otherwise: music if it is playing, then calendar",
+            title: "Reopen on the last tab", detail: "Otherwise: music if it is playing, then a running timer, then calendar",
             isOn: $coordinator.openLastTabByDefault)
         SettingsTitle("Tabs shown")
-        let modules = NotchViews.normalized(order)
+        let modules = NotchViews.available(order: order, tools: timeTools)
         ForEach(Array(modules.enumerated()), id: \.element) { index, module in
             HStack(spacing: 10) {
                 ModuleBadge(module: module)
@@ -46,25 +46,20 @@ struct TabsPage: View {
         _ icon: String, _ label: LocalizedStringKey, _ index: Int, to target: Int, count: Int
     ) -> some View {
         NotchIconButton(icon: icon, label: label, diameter: 28, iconSize: 11, tint: NotchTheme.secondary) {
-            var updated = NotchViews.normalized(order)
+            var updated = NotchViews.available(order: order, tools: timeTools)
             updated.swapAt(index, target)
-            order = updated
+            // Un chrono non affiché reprend sa place à la fin.
+            order = NotchViews.normalized(updated)
         }
         .disabled(!(0..<count).contains(target))
         .opacity((0..<count).contains(target) ? 1 : 0.25)
     }
 
     private func isShown(_ module: NotchViews) -> Binding<Bool> {
-        let source: Binding<Bool>
-        switch module {
-        case .music: source = $showMusic
-        case .calendar: source = $showCalendar
-        case .shelf: source = $showShelf
-        }
-        return Binding(
-            get: { source.wrappedValue },
+        Binding(
+            get: { enabledModules.contains(module) },
             set: { newValue in
-                source.wrappedValue = newValue
+                Defaults[module.visibilityKey] = newValue
                 // L'aperçu et l'encoche ne restent pas sur un onglet retiré.
                 let enabled = NotchViews.enabled
                 if !enabled.contains(coordinator.currentView), let first = enabled.first {
@@ -179,7 +174,9 @@ struct ClosedPage: View {
     }
 
     private func slot(_ title: LocalizedStringKey, _ selection: Binding<ClosedSlot>) -> some View {
-        SettingsRow(title, selection: selection, label: \.label)
+        SettingsMenu(title: title, selection: selection) {
+            ForEach(ClosedSlot.allCases) { Text($0.label).tag($0) }
+        }
     }
 
     private func heightRow(_ title: LocalizedStringKey, mode: Binding<WindowHeightMode>) -> some View {
@@ -257,10 +254,16 @@ struct ProfilesPage: View {
         SettingsToggle(
             "Profile button in the notch", detail: "One click switches to the next one",
             key: .profileButtonInNotch)
-        SettingsRow(title: "Focus modes", detail: "A macOS Focus will be able to switch profiles") {
-            SettingsBadge(text: "In progress")
+        SettingsRow(
+            title: "Focus modes",
+            detail: "In System Settings, open Focus, choose a mode, then add the MyNotch filter"
+        ) {
+            NotchCapsuleButton(title: "Open System Settings") {
+                if let url = URL(string: "x-apple.systempreferences:com.apple.Focus-Settings.extension") {
+                    NSWorkspace.shared.open(url)
+                }
+            }
         }
-        .opacity(0.5)
     }
 }
 

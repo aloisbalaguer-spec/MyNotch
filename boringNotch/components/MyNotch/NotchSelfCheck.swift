@@ -19,16 +19,30 @@ enum NotchSelfCheck {
     private static var failures = 0
 
     static func run() {
+        // Chaque ligne part tout de suite : en cas de blocage, on voit où.
+        setvbuf(stdout, nil, _IOLBF, 0)
         Task {
             checkRules()
-            await checkNotch()
-            await checkSettings()
+            checkTime()
+            checkReports()
+            if runs("notch") { await checkNotch() }
+            if runs("settings") { await checkSettings() }
             // Avec des réglages passés en argument, ils masqueraient ceux des profils.
-            if CommandLine.arguments.count == 2 { await checkProfiles() }
+            if runs("services") {
+                await checkProfiles()
+                await checkServices()
+            }
             print(failures == 0 ? "CHECK OK" : "CHECK ECHEC \(failures)")
             fflush(stdout)
             exit(failures == 0 ? 0 : 1)
         }
+    }
+
+    /// `--part notch|settings|services` : une seule partie, pour les lancer en même temps.
+    private static func runs(_ part: String) -> Bool {
+        let arguments = CommandLine.arguments
+        guard let index = arguments.firstIndex(of: "--part"), index + 1 < arguments.count else { return true }
+        return arguments[index + 1] == part
     }
 
     static func expect(_ condition: Bool, _ name: String) {
@@ -39,24 +53,30 @@ enum NotchSelfCheck {
     private static func checkRules() {
         func opened(
             _ modules: [NotchViews] = NotchViews.allCases, playing: Bool = false, shelf: Bool = false,
-            last: Bool = false
+            last: Bool = false, timing: Bool = false
         ) -> NotchViews {
             .contextual(
-                enabled: modules, current: .shelf, isPlaying: playing, prefersShelf: shelf,
+                enabled: modules, current: .shelf, isPlaying: playing, isTiming: timing, prefersShelf: shelf,
                 remembersLast: last)
         }
         expect(opened(playing: true) == .music, "musique en lecture -> Musique")
+        expect(opened(timing: true) == .timer, "minuteur en marche -> Temps")
+        expect(opened(playing: true, timing: true) == .music, "musique avant le minuteur")
         expect(opened() == .calendar, "rien en lecture -> Calendrier")
         expect(opened([.music, .shelf]) == .music, "calendrier désactivé -> premier onglet")
         expect(opened(shelf: true) == .shelf, "étagère prioritaire si demandé")
         expect(opened(playing: true, last: true) == .shelf, "dernier onglet si demandé")
 
         expect(
-            NotchViews.normalized([.shelf, .shelf]) == [.shelf, .music, .calendar],
+            NotchViews.normalized([.shelf, .shelf])
+                == [.shelf, .music, .calendar, .timer, .stopwatch, .weather, .bluetooth],
             "ordre complété et sans doublon")
         expect(
-            NotchViews.enabled(order: [.shelf, .calendar, .music], music: false, calendar: true, shelf: true)
-                == [.shelf, .calendar], "ordre choisi respecté, musique masquable")
+            NotchViews.available(order: [.shelf, .calendar], tools: .withPomodoro)
+                == [.shelf, .calendar, .music, .timer, .weather, .bluetooth],
+            "ordre choisi respecté, chrono dans l'onglet Temps")
+        expect(
+            NotchViews.available(order: [], tools: .separate).contains(.stopwatch), "chrono séparé si demandé")
         expect(NotchProfiles.uniqueName("Cours", among: ["Cours", "Cours 2"]) == "Cours 3", "nom de copie libre")
 
         let sides = MusicControls.sides(of: [.favorite, .none, .previous, .playPause, .next])
@@ -154,9 +174,27 @@ enum NotchSelfCheck {
         await pause(0.4)
         save(host, "calendrier")
 
+        let clock = NotchClock.shared
+        clock.startTimer(minutes: 25)
+        clock.toggleStopwatch()
+        clock.lap()
+        clock.togglePomodoro()
+        for module in [NotchViews.timer, .stopwatch, .weather, .bluetooth]
+        where NotchViews.enabled.contains(module) {
+            BoringViewCoordinator.shared.currentView = module
+            await pause(0.7)
+            save(host, module.rawValue)
+        }
+
         vm.close()
         await pause(1)
         save(host, "referme")
+        BoringViewCoordinator.shared.announce(
+            NotchNotice(icon: "bell.fill", title: "Minuteur", detail: "Terminé"), for: 1)
+        await pause(0.7)
+        save(host, "annonce")
+        await pause(1)
+        expect(BoringViewCoordinator.shared.notice == nil, "annonce retirée")
         vm.open(on: .calendar)
         await pause(0.8)
         if let pager = horizontalScroll(in: host) {
@@ -187,6 +225,8 @@ enum NotchSelfCheck {
         return [scroll] + nested
     }
 
+    /// Attention : `cacheDisplay` ignore la teinte de certains symboles (minuteur, chrono), blancs sur
+    /// ces images mais justes à l'écran.
     static func save(_ view: NSView, _ name: String) {
         guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
             return expect(false, "image \(name)")
