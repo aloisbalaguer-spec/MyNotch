@@ -15,5 +15,17 @@
 	<array>
 		<dict/>
 	</array>
+	<key>SUFeedURL</key>
+	<string>https://github.com/aloisbalaguer-spec/MyNotch/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>IXrdK06X3k6m9kdZ3VAmv6j0JOP3YfTLRDgdDlNGR64=</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUAutomaticallyUpdate</key>
+	<true/>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>MyNotch shows your events in the notch.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>MyNotch shows your reminders next to your events.</string>
 </dict>
 </plist>

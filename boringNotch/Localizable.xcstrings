@@ -26824,6 +26824,16 @@
           }
         }
       }
+    },
+    "Source code and licenses" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code source et licences"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

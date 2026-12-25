@@ -124,6 +124,13 @@ struct GeneralPage: View {
         SettingsRow(title: "MyNotch", detail: "Based on Boring Notch by TheBoredTeam, GPL-3.0 license") {
             Text(verbatim: appVersion).font(.system(size: 13)).foregroundStyle(NotchTheme.secondary)
         }
+        SettingsRow(title: "Source code and licenses") {
+            NotchCapsuleButton(title: "Open on GitHub") {
+                if let url = URL(string: "https://github.com/aloisbalaguer-spec/MyNotch") {
+                    NSWorkspace.shared.open(url)
+                }
+            }
+        }
         SettingsRow(title: "Original project") {
             NotchCapsuleButton(title: "Open on GitHub") {
                 if let url = URL(string: "https://github.com/TheBoredTeam/boring.notch") {
