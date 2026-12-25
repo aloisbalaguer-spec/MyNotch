@@ -251,17 +251,6 @@ struct ContentView: View {
     func NotchLayout() -> some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading) {
-                if coordinator.helloAnimationRunning {
-                    Spacer()
-                    HelloAnimation(onFinish: {
-                        vm.closeHello()
-                    }).frame(
-                        width: getClosedNotchSize().width,
-                        height: 80
-                    )
-                    .padding(.top, 40)
-                    Spacer()
-                } else {
                     if let notice = coordinator.notice, vm.notchState == .closed {
                         NotchNoticeView(
                             notice: notice, notchWidth: vm.closedNotchSize.width,
@@ -346,7 +335,6 @@ struct ContentView: View {
                               }
                           }
                       }
-                  }
               }
               .conditionalModifier((coordinator.sneakPeek.show && (coordinator.sneakPeek.type == .music) && vm.notchState == .closed && !vm.hideOnClosed && Defaults[.sneakPeekStyles] == .standard) || (coordinator.sneakPeek.show && (coordinator.sneakPeek.type != .music) && (vm.notchState == .closed))) { view in
                   view
@@ -355,7 +343,13 @@ struct ContentView: View {
               .zIndex(2)
             if vm.notchState == .open {
                 // Taille fixe dès le début : le contenu ne se réorganise pas pendant l'ouverture.
-                OpenNotchView()
+                Group {
+                    if vm.isShowingWelcome {
+                        NotchWelcomeView(headerHeight: NotchMetrics.headerHeight(closedHeight: vm.closedNotchSize.height))
+                    } else {
+                        OpenNotchView()
+                    }
+                }
                     .frame(
                         width: vm.notchSize.width - 2 * cornerRadiusInsets.opened.top,
                         height: vm.notchSize.height, alignment: .top)
@@ -435,7 +429,7 @@ struct ContentView: View {
     // MARK: - Hover Management
 
     private func handleHover(_ hovering: Bool) {
-        if coordinator.firstLaunch { return }
+        if vm.isShowingWelcome { return }
         hoverTask?.cancel()
         
         if hovering {
@@ -507,7 +501,7 @@ struct ContentView: View {
     }
 
     private func handleUpGesture(translation: CGFloat, phase: NSEvent.Phase) {
-        guard vm.notchState == .open && !vm.isHoveringCalendar else { return }
+        guard vm.notchState == .open && !vm.isHoveringCalendar && !vm.isShowingWelcome else { return }
 
         withAnimation(animationSpring) {
             gestureProgress = (translation / Defaults[.gestureSensitivity]) * -20

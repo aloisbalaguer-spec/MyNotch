@@ -138,9 +138,7 @@ private struct WeatherPlaceRows: View {
     private let weather = WeatherManager.shared
     @Default(.weatherPlace) private var place
     @Default(.weatherFollowsLocation) private var followsLocation
-    @State private var query = ""
-    @State private var results: [WeatherPlace] = []
-    @State private var message: LocalizedStringKey?
+    @State private var search = CitySearch()
 
     private var current: Text {
         if followsLocation { return Text("Current location") }
@@ -170,20 +168,20 @@ private struct WeatherPlaceRows: View {
                 }
             }
         }
-        SettingsRow(title: "Choose a city", detail: message) {
-            TextField("City name", text: $query)
+        SettingsRow(title: "Choose a city", detail: search.message) {
+            TextField("City name", text: $search.query)
                 .textFieldStyle(.plain)
                 .font(.system(size: 13))
                 .padding(.horizontal, 12).padding(.vertical, 7)
                 .background(Capsule().fill(NotchTheme.tile))
                 .frame(width: 240)
         }
-        .task(id: query) { await search() }
-        if !results.isEmpty {
+        .task(id: search.query) { await search.run() }
+        if !search.results.isEmpty {
             ChipFlow {
-                ForEach(results, id: \.self.identity) { result in
+                ForEach(search.results, id: \.self) { result in
                     SettingsChip(title: Text(verbatim: result.name), icon: "mappin", isOn: false) {
-                        query = ""
+                        search.query = ""
                         Task { await weather.choose(result) }
                     }
                 }
@@ -192,27 +190,6 @@ private struct WeatherPlaceRows: View {
             .padding(.vertical, 10)
         }
     }
-
-    private func search() async {
-        message = nil
-        guard query.count >= 2 else { return results = [] }
-        // Attendre une pause dans la frappe évite une requête par lettre.
-        do {
-            try await Task.sleep(for: .milliseconds(400))
-            let found = try await weather.search(query)
-            guard !Task.isCancelled else { return }
-            results = found
-            message = found.isEmpty ? "No city found" : nil
-        } catch {
-            guard !Task.isCancelled else { return }
-            results = []
-            message = "Search unavailable"
-        }
-    }
-}
-
-private extension WeatherPlace {
-    var identity: String { "\(name) \(latitude) \(longitude)" }
 }
 
 // MARK: - Bluetooth

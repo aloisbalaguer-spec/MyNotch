@@ -26,6 +26,7 @@ enum NotchSelfCheck {
             checkTime()
             checkReports()
             if runs("notch") { await checkNotch() }
+            if runs("welcome") { await checkWelcome() }
             if runs("settings") { await checkSettings() }
             // Avec des réglages passés en argument, ils masqueraient ceux des profils.
             if runs("services") {
@@ -38,7 +39,7 @@ enum NotchSelfCheck {
         }
     }
 
-    /// `--part notch|settings|services` : une seule partie, pour les lancer en même temps.
+    /// `--part notch|welcome|settings|services` : une seule partie, pour les lancer en même temps.
     private static func runs(_ part: String) -> Bool {
         let arguments = CommandLine.arguments
         guard let index = arguments.firstIndex(of: "--part"), index + 1 < arguments.count else { return true }
@@ -105,8 +106,6 @@ enum NotchSelfCheck {
         window.orderFrontRegardless()
 
         await pause(1.2)
-        // L'accueil du premier lancement refermerait l'encoche pendant le contrôle.
-        BoringViewCoordinator.shared.helloAnimationRunning = false
         sampleMusic()
         await pause(0.8)
         save(host, "ferme")

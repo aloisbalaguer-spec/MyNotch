@@ -109,6 +109,7 @@ class BoringNotchSkyLightWindow: NSPanel {
     
     private var observers: Set<AnyCancellable> = []
     
-    override var canBecomeKey: Bool { false }
+    /// Seul l'accueil a besoin du clavier (nom de la ville).
+    override var canBecomeKey: Bool { Welcome.shared.isRunning }
     override var canBecomeMain: Bool { false }
 }

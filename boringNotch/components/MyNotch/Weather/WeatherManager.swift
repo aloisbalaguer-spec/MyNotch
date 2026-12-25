@@ -12,7 +12,7 @@ import Foundation
 import SwiftUI
 import os
 
-struct WeatherPlace: Codable, Equatable, Defaults.Serializable {
+struct WeatherPlace: Codable, Hashable, Defaults.Serializable {
     /// Vide pour la position actuelle.
     let name: String
     let latitude: Double
@@ -356,6 +356,32 @@ final class WeatherManager {
         let (data, response) = try await session.data(from: url)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         return data
+    }
+}
+
+/// Recherche d'une ville pendant la frappe (réglages et première ouverture).
+@MainActor
+@Observable
+final class CitySearch {
+    var query = ""
+    private(set) var results: [WeatherPlace] = []
+    private(set) var message: LocalizedStringKey?
+
+    func run() async {
+        message = nil
+        guard query.count >= 2 else { return results = [] }
+        // Attendre une pause dans la frappe évite une requête par lettre.
+        do {
+            try await Task.sleep(for: .milliseconds(400))
+            let found = try await WeatherManager.shared.search(query)
+            guard !Task.isCancelled else { return }
+            results = found
+            message = found.isEmpty ? "No city found" : nil
+        } catch {
+            guard !Task.isCancelled else { return }
+            results = []
+            message = "Search unavailable"
+        }
     }
 }
 

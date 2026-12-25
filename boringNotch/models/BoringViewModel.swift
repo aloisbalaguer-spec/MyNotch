@@ -192,6 +192,7 @@ class BoringViewModel: NSObject, ObservableObject {
     /// Ouvre sur l'onglet demandé, sinon sur celui qui correspond au contexte.
     @MainActor
     func open(on requested: NotchViews? = nil) {
+        guard !isShowingWelcome else { return }
         let enabled = NotchViews.enabled
         if let requested, enabled.contains(requested) {
             coordinator.currentView = requested
@@ -218,7 +219,9 @@ class BoringViewModel: NSObject, ObservableObject {
         notchSize = openNotchSize(screenUUID: screenUUID)
     }
 
+    @MainActor
     func close() {
+        guard !isShowingWelcome else { return }
         // Do not close while a share picker or sharing service is active
         if SharingStateManager.shared.preventNotchClose {
             return
@@ -231,12 +234,16 @@ class BoringViewModel: NSObject, ObservableObject {
         self.edgeAutoOpenActive = false
     }
 
-    func closeHello() {
-        Task { @MainActor in
-            withAnimation(animationLibrary.animation) {
-                coordinator.helloAnimationRunning = false
-                close()
-            }
-        }
+    /// La première ouverture occupe cette encoche : elle ne s'ouvre ni ne se ferme autrement.
+    @MainActor
+    var isShowingWelcome: Bool { Welcome.shared.host === self }
+
+    /// Ouvre l'encoche à la taille d'une page de l'accueil.
+    @MainActor
+    func showWelcome(_ page: CGSize) {
+        notchSize = CGSize(
+            width: page.width + 2 * cornerRadiusInsets.opened.top,
+            height: page.height + NotchMetrics.headerHeight(closedHeight: closedNotchSize.height))
+        notchState = .open
     }
 }

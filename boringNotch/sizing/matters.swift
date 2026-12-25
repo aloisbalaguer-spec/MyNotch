@@ -22,7 +22,7 @@ enum NotchMetrics {
     private static let paneMargins: CGFloat = 24
     private static let minimumHeaderHeight: CGFloat = 36
     /// Plus haute barre de menus prévue (l'encoche physique en fait 32 à 38).
-    private static let maximumHeaderHeight: CGFloat = 48
+    static let maximumHeaderHeight: CGFloat = 48
 
     static func headerHeight(closedHeight: CGFloat) -> CGFloat {
         min(max(minimumHeaderHeight, closedHeight), maximumHeaderHeight)
@@ -49,7 +49,8 @@ enum NotchMetrics {
 
 let windowSize: CGSize = .init(
     width: NotchMetrics.largestOpenSize.width + 2 * shadowPadding,
-    height: NotchMetrics.largestOpenSize.height + shadowPadding)
+    height: max(NotchMetrics.largestOpenSize.height, NotchMetrics.maximumHeaderHeight + Welcome.maximumHeight)
+        + shadowPadding)
 
 enum MusicPlayerImageSizes {
     static let cornerRadiusInset: (opened: CGFloat, closed: CGFloat) = (opened: 13.0, closed: 4.0)

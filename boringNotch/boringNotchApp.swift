@@ -63,7 +63,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var timer: Timer?
     var closeNotchTask: Task<Void, Never>?
     private var previousScreens: [NSScreen]?
-    private var onboardingWindowController: NSWindowController?
     private var screenLockedObserver: Any?
     private var screenUnlockedObserver: Any?
     private var isScreenLocked: Bool = false
@@ -434,14 +433,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         if coordinator.firstLaunch {
             DispatchQueue.main.async {
-                self.showOnboardingWindow()
+                self.showWelcome()
             }
             playWelcomeSound()
         } else if MusicManager.shared.isNowPlayingDeprecated
             && Defaults[.mediaController] == .nowPlaying
         {
             DispatchQueue.main.async {
-                self.showOnboardingWindow(step: .musicPermission)
+                self.showWelcome(steps: [.music])
             }
         }
 
@@ -537,6 +536,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
             vm.screenUUID = selectedScreen.displayUUID
             vm.notchSize = getClosedNotchSize(screenUUID: selectedScreen.displayUUID)
+            Welcome.shared.refreshSize()
 
             if window == nil {
                 window = createBoringNotchWindow(for: selectedScreen, with: vm)
@@ -568,42 +568,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         NSApplication.shared.terminate(self)
     }
 
-    private func showOnboardingWindow(step: OnboardingStep = .welcome) {
-        if onboardingWindowController == nil {
-            let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 400, height: 600),
-                styleMask: [.titled, .fullSizeContentView],
-                backing: .buffered,
-                defer: false
-            )
-            window.center()
-            window.title = "Onboarding"
-            window.titlebarAppearsTransparent = true
-            window.titleVisibility = .hidden
-            window.contentView = NSHostingView(
-                rootView: OnboardingView(
-                    step: step,
-                    onFinish: {
-                        window.orderOut(nil)
-//                        NSApp.setActivationPolicy(.accessory)
-                        window.close()
-                        NSApp.deactivate()
-                    },
-                    onOpenSettings: {
-                        window.close()
-                        SettingsWindowController.shared.showWindow()
-                    }
-                ))
-            window.isRestorable = false
-            window.identifier = NSUserInterfaceItemIdentifier("OnboardingWindow")
-
-            onboardingWindowController = NSWindowController(window: window)
-        }
-
-//        NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
-        onboardingWindowController?.window?.makeKeyAndOrderFront(nil)
-        onboardingWindowController?.window?.orderFrontRegardless()
+    /// L'accueil se déroule dans l'encoche de l'écran principal.
+    private func showWelcome(steps: [Welcome.Step] = Welcome.Step.allCases) {
+        let main = NSScreen.main?.displayUUID.flatMap { viewModels[$0] } ?? viewModels.values.first
+        Welcome.shared.start(in: Defaults[.showOnAllDisplays] ? main ?? vm : vm, steps: steps)
     }
 }
 
