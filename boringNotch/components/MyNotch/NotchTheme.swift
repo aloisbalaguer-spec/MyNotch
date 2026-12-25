@@ -20,7 +20,8 @@ enum NotchTheme {
     /// Ouverture et fermeture : douces, sans rebond.
     static let openAnimation = Animation.timingCurve(0.22, 0.8, 0.24, 1, duration: 0.42)
     /// Clic sur un onglet : même courbe que MyMoney.
-    static let tabAnimation = Animation.timingCurve(0.22, 0.8, 0.24, 1, duration: 0.45)
+    static let tabDuration = 0.45
+    static let tabAnimation = Animation.timingCurve(0.22, 0.8, 0.24, 1, duration: tabDuration)
 }
 
 extension Color {

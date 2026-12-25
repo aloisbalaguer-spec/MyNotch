@@ -14,46 +14,88 @@ struct SettingsHeader: View {
     let onSelectPage: (SettingsPage) -> Void
     let onSelectModule: (NotchViews) -> Void
 
+    var body: some View {
+        VStack(spacing: 0) {
+            PreviewStage(motion: motion, openHeight: openHeight) {
+                NotchPreview(motion: motion, onSelectPage: onSelectPage, onSelectModule: onSelectModule)
+            }
+            PageBar(motion: motion, onSelect: onSelectPage)
+                .frame(height: SettingsMotion.pageBarHeight)
+        }
+        .frame(maxWidth: .infinity)
+        .background(SettingsStyle.background)
+    }
+}
+
+/// Seule partie recalculée pendant un défilement : l'encoche elle-même est reçue toute faite.
+private struct PreviewStage<Preview: View>: View {
+    let motion: SettingsMotion
+    let openHeight: CGFloat
+    let preview: Preview
+
+    @Default(.settingsPreviewShrink) private var shrinks
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(motion: SettingsMotion, openHeight: CGFloat, @ViewBuilder preview: () -> Preview) {
+        self.motion = motion
+        self.openHeight = openHeight
+        self.preview = preview()
+    }
+
+    var body: some View {
+        let page = SettingsPage.allCases[motion.progress.nearest]
+        let stage = motion.stage(for: page, openHeight: openHeight, shrinks: shrinks)
+        ZStack(alignment: .top) {
+            StageBackground()
+            preview
+                .scaleEffect(stage.scale, anchor: .top)
+                .animation(reduceMotion ? nil : NotchTheme.openAnimation, value: page == .closed)
+        }
+        .frame(height: stage.height, alignment: .top)
+        .clipped()
+    }
+}
+
+private struct PageBar: View {
+    let motion: SettingsMotion
+    let onSelect: (SettingsPage) -> Void
+
+    var body: some View {
+        SlidingSegment(
+            items: SettingsPage.allCases.map { SegmentOption($0, $0.label) }, selection: motion.page,
+            progress: motion.progress, onSelect: onSelect)
+    }
+}
+
+/// Sous l'en-tête, et glissant avec la page : ses rubriques s'il y en a, puis le fondu du haut.
+struct PageTop: View {
+    let page: SettingsPage
+    let motion: SettingsMotion
+    let openHeight: CGFloat
+    let onSelectModule: (NotchViews) -> Void
+
     @Default(.settingsPreviewShrink) private var shrinks
     @Default(.settingsEdgeFade) private var fades
 
     var body: some View {
-        let stage = motion.currentStage(openHeight: openHeight, shrinks: shrinks)
         VStack(spacing: 0) {
-            ZStack(alignment: .top) {
-                StageBackground()
-                NotchPreview(motion: motion, onSelectPage: onSelectPage, onSelectModule: onSelectModule)
-                    .scaleEffect(stage.scale, anchor: .top)
+            if page == .content {
+                ModuleBar(onSelect: onSelectModule)
+                    .frame(height: SettingsMotion.subBarHeight, alignment: .top)
+                    .frame(maxWidth: .infinity)
+                    .background(SettingsStyle.background)
             }
-            .frame(height: stage.height, alignment: .top)
-            .clipped()
-
-            SlidingSegment(
-                items: SettingsPage.allCases.map { SegmentOption($0, $0.label) }, selection: motion.page,
-                progress: motion.progress, onSelect: onSelectPage
-            )
-            .frame(height: SettingsMotion.pageBarHeight)
-
-            ModuleBar(onSelect: onSelectModule)
-                .frame(height: SettingsMotion.subBarHeight, alignment: .top)
-                .frame(height: SettingsMotion.subBarHeight * stage.subBar, alignment: .top)
-                .opacity(stage.subBar)
-                .clipped()
-                .allowsHitTesting(stage.subBar > 0.9)
-                .accessibilityHidden(stage.subBar < 0.9)
-        }
-        .frame(maxWidth: .infinity)
-        .background(SettingsStyle.background)
-        .overlay(alignment: .bottom) {
             LinearGradient(
                 colors: [SettingsStyle.background, SettingsStyle.background.opacity(0)],
                 startPoint: .top, endPoint: .bottom
             )
             .frame(height: 34)
-            .offset(y: 34)
-            .opacity(fades ? min(1, max(0, motion.scroll(motion.page).offset) / 40) : 0)
+            .opacity(fades ? min(1, max(0, motion.scroll(page).offset) / 40) : 0)
             .allowsHitTesting(false)
         }
+        .padding(
+            .top,
+            motion.stage(for: page, openHeight: openHeight, shrinks: shrinks).height + SettingsMotion.pageBarHeight)
     }
 }
 
@@ -89,8 +131,6 @@ struct NotchPreview: View {
     @Default(.tabBarStyle) private var tabBarStyle
     @Default(.closedLeftSlot) private var closedLeftSlot
     @Default(.closedRightSlot) private var closedRightSlot
-    @Default(.cornerRadiusScaling) private var cornerRadiusScaling
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static func makeViewModel() -> BoringViewModel {
         let uuid = NSScreen.main?.displayUUID
@@ -98,8 +138,6 @@ struct NotchPreview: View {
         vm.hideOnClosed = false
         return vm
     }
-
-    private var isOpen: Bool { SettingsPage.allCases[motion.progress.nearest] != .closed }
 
     private var openSize: CGSize {
         NotchMetrics.openSize(panel: panelSize, tabBar: tabBarStyle, closedHeight: vm.closedNotchSize.height)
@@ -112,34 +150,21 @@ struct NotchPreview: View {
     }
 
     var body: some View {
-        let flare = isOpen ? cornerRadiusInsets.opened.top : cornerRadiusInsets.closed.bottom
-        ZStack(alignment: .top) {
-            if isOpen {
-                OpenNotchView()
-                    .environmentObject(vm)
-                    .environment(\.isNotchPreview, true)
-                    .frame(width: openSize.width - 2 * flare, height: openSize.height, alignment: .top)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                    .overlay { openZones }
-                    .transition(.opacity)
-            } else {
-                ClosedNotchView(layout: closedLayout, notchWidth: vm.closedNotchSize.width)
-                    .transition(.opacity)
-            }
+        PreviewMorph(
+            motion: motion, openSize: openSize, closedHeight: closedLayout.height
+        ) {
+            OpenNotchView()
+                .environmentObject(vm)
+                .environment(\.isNotchPreview, true)
+                .frame(
+                    width: openSize.width - 2 * cornerRadiusInsets.opened.top, height: openSize.height, alignment: .top)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+                .overlay { openZones }
+        } closed: {
+            ClosedNotchView(layout: closedLayout, notchWidth: vm.closedNotchSize.width)
+                .fixedSize()
         }
-        .padding(.horizontal, flare)
-        .background(.black)
-        .clipShape(
-            NotchShape(
-                topCornerRadius: isOpen && cornerRadiusScaling
-                    ? cornerRadiusInsets.opened.top : cornerRadiusInsets.closed.top,
-                bottomCornerRadius: isOpen && cornerRadiusScaling
-                    ? cornerRadiusInsets.opened.bottom : cornerRadiusInsets.closed.bottom)
-        )
-        .fixedSize()
-        .animation(reduceMotion ? nil : NotchTheme.openAnimation, value: isOpen)
-        .animation(reduceMotion ? nil : NotchTheme.openAnimation, value: openSize)
     }
 
     /// Zones cliquables : les onglets et le contenu.
@@ -175,18 +200,64 @@ struct NotchPreview: View {
     private func zone(
         _ page: SettingsPage, _ label: LocalizedStringKey, then action: @escaping () -> Void = {}
     ) -> some View {
-        PreviewZone(isSelected: SettingsPage.allCases[motion.progress.nearest] == page, label: label) {
+        PreviewZone(motion: motion, page: page, label: label) {
             onSelectPage(page)
             action()
         }
     }
 }
 
+/// Passe d'une forme à l'autre. Les deux restent prêtes : en reconstruire une coûtait plusieurs images.
+private struct PreviewMorph<Open: View, Closed: View>: View {
+    let motion: SettingsMotion
+    let openSize: CGSize
+    let closedHeight: CGFloat
+    let open: Open
+    let closed: Closed
+
+    @State private var closedWidth: CGFloat = 0
+    @Default(.cornerRadiusScaling) private var cornerRadiusScaling
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(
+        motion: SettingsMotion, openSize: CGSize, closedHeight: CGFloat,
+        @ViewBuilder open: () -> Open, @ViewBuilder closed: () -> Closed
+    ) {
+        self.motion = motion
+        self.openSize = openSize
+        self.closedHeight = closedHeight
+        self.open = open()
+        self.closed = closed()
+    }
+
+    var body: some View {
+        let isOpen = SettingsPage.allCases[motion.progress.nearest] != .closed
+        let radii = isOpen && cornerRadiusScaling ? cornerRadiusInsets.opened : cornerRadiusInsets.closed
+        Color.black
+            .frame(
+                width: isOpen ? openSize.width : closedWidth + 2 * cornerRadiusInsets.closed.bottom,
+                height: isOpen ? openSize.height : closedHeight)
+            .overlay(alignment: .top) {
+                open.opacity(isOpen ? 1 : 0).allowsHitTesting(isOpen).accessibilityHidden(!isOpen)
+            }
+            .overlay(alignment: .top) {
+                closed.opacity(isOpen ? 0 : 1).accessibilityHidden(isOpen)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { closedWidth = $0 }
+            }
+            .clipShape(NotchShape(topCornerRadius: radii.top, bottomCornerRadius: radii.bottom))
+            .animation(reduceMotion ? nil : NotchTheme.openAnimation, value: isOpen)
+            .animation(reduceMotion ? nil : NotchTheme.openAnimation, value: openSize)
+    }
+}
+
 private struct PreviewZone: View {
-    let isSelected: Bool
+    let motion: SettingsMotion
+    let page: SettingsPage
     let label: LocalizedStringKey
     let action: () -> Void
     @State private var isHovering = false
+
+    private var isSelected: Bool { SettingsPage.allCases[motion.progress.nearest] == page }
 
     var body: some View {
         Button(action: action) {

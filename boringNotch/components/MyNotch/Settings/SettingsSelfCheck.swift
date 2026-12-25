@@ -32,6 +32,7 @@ extension NotchSelfCheck {
         let index = SettingsPage.allCases.firstIndex(of: .content) ?? 0
         expect(abs(motion.progress.value - CGFloat(index)) < 0.01, "réglages ouverts sur Contenu")
         save(host, "reglages-content")
+        await checkResize(host)
         await checkSections(motion, host)
 
         checkWheel(motion)
@@ -82,6 +83,20 @@ extension NotchSelfCheck {
         expect(
             isTaken(dx: 0, dy: -30) == (Defaults[.settingsSoftness] == .damped), "geste vertical bien aiguillé")
         expect(isTaken(dx: -30, dy: 4) == false, "geste horizontal laissé au système")
+    }
+
+    /// Changer la taille ou les onglets de l'encoche déplace aussi tout ce qui est sous l'aperçu.
+    private static func checkResize(_ host: NSView) async {
+        let panel = Defaults[.panelSize], bar = Defaults[.tabBarStyle]
+        for (index, choice) in [(PanelSize.large, TabBarStyle.names), (.compact, .icons)].enumerated() {
+            Defaults[.panelSize] = choice.0
+            Defaults[.tabBarStyle] = choice.1
+            await pause(0.8)
+            save(host, "reglages-taille-\(index)")
+        }
+        Defaults[.panelSize] = panel
+        Defaults[.tabBarStyle] = bar
+        await pause(0.8)
     }
 
     private static func checkSections(_ motion: SettingsMotion, _ host: NSView) async {

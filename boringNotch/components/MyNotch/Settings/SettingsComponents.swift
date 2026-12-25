@@ -215,7 +215,14 @@ private struct SegmentPill<Labels: View>: View {
     let frames: [CGRect]
     let index: Int?
     let progress: PagerProgress?
-    @ViewBuilder let labels: () -> Labels
+    let labels: Labels
+
+    init(frames: [CGRect], index: Int?, progress: PagerProgress?, @ViewBuilder labels: () -> Labels) {
+        self.frames = frames
+        self.index = index
+        self.progress = progress
+        self.labels = labels()
+    }
 
     var body: some View {
         if let position = progress?.value ?? index.map(CGFloat.init), !frames.isEmpty {
@@ -224,7 +231,7 @@ private struct SegmentPill<Labels: View>: View {
                 .offset(x: rect.minX, y: rect.minY)
             ZStack(alignment: .topLeading) {
                 pill.foregroundStyle(.tint)
-                labels().mask(alignment: .topLeading) { pill }
+                labels.mask(alignment: .topLeading) { pill }
             }
         }
     }

@@ -73,6 +73,29 @@ struct AlertsPage: View {
 
 // MARK: - Général
 
+/// L'état vient de macOS et coûte plusieurs millisecondes : lu à part puis gardé, jamais pendant un affichage.
+private struct LoginRow: View {
+    @State private var isEnabled = false
+
+    var body: some View {
+        SettingsSwitch(title: "Open MyNotch at login", isOn: Binding(get: { isEnabled }, set: change))
+            .task { await refresh() }
+            // On peut aussi le changer dans les Réglages Système, puis revenir ici.
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                Task { await refresh() }
+            }
+    }
+
+    private func change(_ isOn: Bool) {
+        LaunchAtLogin.isEnabled = isOn
+        isEnabled = LaunchAtLogin.isEnabled
+    }
+
+    private func refresh() async {
+        isEnabled = await Task.detached { LaunchAtLogin.isEnabled }.value
+    }
+}
+
 struct GeneralPage: View {
     let updater: SPUUpdater?
 
@@ -86,9 +109,7 @@ struct GeneralPage: View {
     }
 
     var body: some View {
-        SettingsRow(title: "Open MyNotch at login") {
-            LaunchAtLogin.Toggle { Text("Open MyNotch at login") }.labelsHidden().toggleStyle(.switch)
-        }
+        LoginRow()
         SettingsToggle("Menu bar icon", key: .menubarIcon)
 
         SettingsTitle("Shortcuts")

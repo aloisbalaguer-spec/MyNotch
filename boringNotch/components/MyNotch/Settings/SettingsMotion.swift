@@ -70,52 +70,49 @@ final class SettingsMotion {
     static let pageBarHeight: CGFloat = 54
     static let subBarHeight: CGFloat = 46
 
-    var page: SettingsPage = .content
+    var page: SettingsPage = .content {
+        didSet { if page != oldValue { alignHeaders(on: oldValue) } }
+    }
     let progress = PagerProgress()
     @ObservationIgnored let scrolls = Dictionary(
         uniqueKeysWithValues: SettingsPage.allCases.map { ($0, PageScroll()) })
     /// Vrai après un clic sur une rubrique, jusqu'au prochain geste : en bas de page, deux rubriques
     /// sont visibles ensemble et c'est celle qu'on a choisie qui doit rester sélectionnée.
     @ObservationIgnored private var isPinned = false
+    @ObservationIgnored var openHeight: CGFloat = 0
 
     func scroll(_ page: SettingsPage) -> PageScroll { scrolls[page]! }
 
-    /// Aperçu au repos (haut de page) et réduit (page défilée).
-    struct Stage {
-        let full: CGFloat, reduced: CGFloat, fullScale: CGFloat, reducedScale: CGFloat
-    }
-
-    static func stage(for page: SettingsPage, openHeight: CGFloat) -> Stage {
-        page == .closed
-            ? Stage(full: 96, reduced: 96, fullScale: 1.6, reducedScale: 1.6)
-            : Stage(
-                full: openHeight * 0.84 + 20, reduced: openHeight * 0.42 + 14,
-                fullScale: 0.84, reducedScale: 0.42)
-    }
+    /// L'aperçu occupe la même hauteur sur toutes les pages : au repos, puis réduit quand on défile.
+    static func fullHeight(_ openHeight: CGFloat) -> CGFloat { openHeight * fullScale + 20 }
+    static func shrinkRange(_ openHeight: CGFloat) -> CGFloat { openHeight * (fullScale - reducedScale) + 6 }
+    private static let fullScale: CGFloat = 0.84
+    private static let reducedScale: CGFloat = 0.42
+    private static let closedScale: CGFloat = 1.6
 
     static func headerHeight(for page: SettingsPage, openHeight: CGFloat) -> CGFloat {
-        stage(for: page, openHeight: openHeight).full + pageBarHeight
-            + (page == .content ? subBarHeight : 0)
+        fullHeight(openHeight) + pageBarHeight + (page == .content ? subBarHeight : 0)
     }
 
-    /// Hauteur et échelle de l'aperçu, mélangées entre les deux pages visibles pendant un geste.
-    func currentStage(openHeight: CGFloat, shrinks: Bool) -> (height: CGFloat, scale: CGFloat, subBar: CGFloat) {
-        let pages = SettingsPage.allCases
-        let position = min(max(progress.value, 0), CGFloat(pages.count - 1))
-        let lower = Int(position)
-        let t = position - CGFloat(lower)
-        func measure(_ page: SettingsPage) -> (CGFloat, CGFloat) {
-            let stage = Self.stage(for: page, openHeight: openHeight)
-            let range = stage.full - stage.reduced
-            let used = shrinks ? min(max(scroll(page).offset, 0), range) : 0
-            let ratio = range > 0 ? used / range : 0
-            return (stage.full - used, stage.fullScale + (stage.reducedScale - stage.fullScale) * ratio)
+    /// Hauteur et échelle de l'aperçu pour une page.
+    func stage(for page: SettingsPage, openHeight: CGFloat, shrinks: Bool) -> (height: CGFloat, scale: CGFloat) {
+        let range = Self.shrinkRange(openHeight)
+        let used = shrinks ? min(max(scroll(page).offset, 0), range) : 0
+        let scale = page == .closed
+            ? Self.closedScale : Self.fullScale + (Self.reducedScale - Self.fullScale) * used / range
+        return (Self.fullHeight(openHeight) - used, scale)
+    }
+
+    /// Avant de quitter une page, les autres prennent la même réduction : l'en-tête ne bouge pas.
+    func alignHeaders(on current: SettingsPage) {
+        guard Defaults[.settingsPreviewShrink] else { return }
+        let range = Self.shrinkRange(openHeight)
+        let used = min(max(scroll(current).offset, 0), range)
+        for other in SettingsPage.allCases where other != current {
+            let own = scroll(other)
+            guard abs(min(max(own.offset, 0), range) - used) > 0.5 else { continue }
+            own.scroller.jump(to: used)
         }
-        let a = measure(pages[lower]), b = measure(pages[min(lower + 1, pages.count - 1)])
-        let content = CGFloat(pages.firstIndex(of: .content) ?? 0)
-        return (
-            a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t, 1 - min(1, abs(position - content))
-        )
     }
 
     // MARK: Rubriques de la page Contenu
@@ -123,8 +120,8 @@ final class SettingsMotion {
     func show(_ module: NotchViews, openHeight: CGFloat, reduceMotion: Bool) {
         let content = scroll(.content)
         guard let top = content.sectionTops[module] else { return }
-        let stage = Self.stage(for: .content, openHeight: openHeight)
-        let height = Defaults[.settingsPreviewShrink] ? stage.reduced : stage.full
+        let height = Self.fullHeight(openHeight)
+            - (Defaults[.settingsPreviewShrink] ? Self.shrinkRange(openHeight) : 0)
         let isFirst = content.sectionTops.values.min() == top
         let target = isFirst ? 0 : top - height - Self.pageBarHeight - Self.subBarHeight
         let isAnimated = Defaults[.settingsSlideToSection] && !reduceMotion
@@ -138,7 +135,7 @@ final class SettingsMotion {
     func readSection(openHeight: CGFloat) -> NotchViews? {
         guard !isPinned, page == .content else { return nil }
         let content = scroll(.content)
-        let header = currentStage(openHeight: openHeight, shrinks: Defaults[.settingsPreviewShrink]).height
+        let header = stage(for: .content, openHeight: openHeight, shrinks: Defaults[.settingsPreviewShrink]).height
             + Self.pageBarHeight + Self.subBarHeight
         let maximum = content.contentHeight - content.viewportHeight
         let ratio = maximum > 0 ? min(max(content.offset / maximum, 0), 1) : 0
@@ -150,16 +147,22 @@ final class SettingsMotion {
 
 // MARK: - Défilement amorti
 
-/// Pilote un défilement vertical natif : la page rejoint le doigt en douceur et s'arrête sans rebond.
+/// Pilote un défilement natif (vertical, sauf mention) : la page rejoint le doigt en douceur et s'arrête sans rebond.
 @MainActor
 final class SoftScroller: NSObject {
     weak var scrollView: NSScrollView?
 
     private enum Motion {
         case follow
-        case glide(from: CGFloat, start: CFTimeInterval, duration: CFTimeInterval)
+        case glide(from: CGFloat, duration: CFTimeInterval)
     }
 
+    private let axis: Axis
+    private var elapsed: CFTimeInterval = 0
+
+    init(axis: Axis = .vertical) { self.axis = axis }
+
+    private static let longestStep: CFTimeInterval = 1.0 / 45
     private static let smoothing: CFTimeInterval = 0.095
     private var motion = Motion.follow
     private var link: CADisplayLink?
@@ -168,11 +171,17 @@ final class SoftScroller: NSObject {
     private var target: CGFloat = 0
     private var completion: (() -> Void)?
 
-    private var current: CGFloat { scrollView?.contentView.bounds.minY ?? 0 }
+    private var current: CGFloat {
+        guard let origin = scrollView?.contentView.bounds.origin else { return 0 }
+        return axis == .vertical ? origin.y : origin.x
+    }
 
     private func clamped(_ value: CGFloat) -> CGFloat {
         guard let scrollView, let document = scrollView.documentView else { return 0 }
-        return min(max(value, 0), max(0, document.frame.height - scrollView.contentView.bounds.height))
+        let room = axis == .vertical
+            ? document.frame.height - scrollView.contentView.bounds.height
+            : document.frame.width - scrollView.contentView.bounds.width
+        return min(max(value, 0), max(0, room))
     }
 
     func follow(_ delta: CGFloat) {
@@ -192,8 +201,13 @@ final class SoftScroller: NSObject {
             apply(target)
             return stop()
         }
-        motion = .glide(from: current, start: CACurrentMediaTime(), duration: duration)
+        motion = .glide(from: current, duration: duration)
         start()
+    }
+
+    func jump(to offset: CGFloat) {
+        stop()
+        apply(clamped(offset))
     }
 
     func stop() {
@@ -208,6 +222,7 @@ final class SoftScroller: NSObject {
         guard let scrollView else { return stop() }
         position = current
         lastTime = CACurrentMediaTime()
+        elapsed = 0
         let link = scrollView.displayLink(target: self, selector: #selector(tick))
         link.add(to: .main, forMode: .common)
         self.link = link
@@ -224,8 +239,11 @@ final class SoftScroller: NSObject {
                 return stop()
             }
             apply(position)
-        case .glide(let from, let start, let duration):
-            let t = min(1, (now - start) / duration)
+        case .glide(let from, let duration):
+            // Une image en retard ralentit le mouvement d'un rien, au lieu de le faire sauter.
+            elapsed += min(now - lastTime, Self.longestStep)
+            lastTime = now
+            let t = min(1, elapsed / duration)
             apply(from + (target - from) * CGFloat(Self.curve.value(at: t)))
             if t >= 1 { stop() }
         }
@@ -236,7 +254,9 @@ final class SoftScroller: NSObject {
 
     private func apply(_ offset: CGFloat) {
         guard let scrollView else { return }
-        scrollView.contentView.scroll(to: CGPoint(x: scrollView.contentView.bounds.minX, y: offset))
+        let origin = scrollView.contentView.bounds.origin
+        scrollView.contentView.scroll(
+            to: axis == .vertical ? CGPoint(x: origin.x, y: offset) : CGPoint(x: offset, y: origin.y))
         scrollView.reflectScrolledClipView(scrollView.contentView)
     }
 }
@@ -303,7 +323,13 @@ struct SettingsWheelMonitor: NSViewRepresentable {
             let isWheel = event.phase.isEmpty && event.momentumPhase.isEmpty
             if isWheel || event.phase.contains(.began) || event.phase.contains(.mayBegin) { axis = nil }
             let dx = event.scrollingDeltaX, dy = event.scrollingDeltaY
-            if axis == nil, dx != 0 || dy != 0 { axis = abs(dx) > abs(dy) ? .horizontal : .vertical }
+            let isStarting = axis == nil && (dx != 0 || dy != 0)
+            if isStarting { axis = abs(dx) > abs(dy) ? .horizontal : .vertical }
+            if axis == .horizontal {
+                // Un trajet direct va jusqu'au bout avant de rendre la main aux doigts.
+                if motion.progress.flight != nil { return nil }
+                if isStarting { motion.alignHeaders(on: motion.page) }
+            }
             guard axis == .vertical, dy != 0 else { return event }
 
             motion.userDidScroll()

@@ -15,9 +15,11 @@ struct SettingsView: View {
 
     let updaterController: SPUStandardUpdaterController?
     private let startModule: NotchViews?
+    private let startPage: SettingsPage
     @State private var motion: SettingsMotion
 
-    @ObservedObject private var coordinator = BoringViewCoordinator.shared
+    // Pas observé : l'encoche change souvent, et toutes les pages seraient refaites.
+    private let coordinator = BoringViewCoordinator.shared
     @Default(.notchAccent) private var notchAccent
     @Default(.panelSize) private var panelSize
     @Default(.tabBarStyle) private var tabBarStyle
@@ -28,7 +30,9 @@ struct SettingsView: View {
     init(updaterController: SPUStandardUpdaterController? = nil, motion: SettingsMotion? = nil, startModule: NotchViews? = nil) {
         self.startModule = startModule
         self.updaterController = updaterController
-        _motion = State(initialValue: motion ?? SettingsMotion())
+        let motion = motion ?? SettingsMotion()
+        startPage = motion.page
+        _motion = State(initialValue: motion)
     }
 
     private var openHeight: CGFloat {
@@ -41,20 +45,25 @@ struct SettingsView: View {
     var body: some View {
         ZStack(alignment: .top) {
             NotchPager(
-                selection: $motion.page, modules: SettingsPage.allCases, progress: motion.progress,
-                isSwipeEnabled: swipeBetweenSettings
+                selection: $motion.page, start: startPage, modules: SettingsPage.allCases, progress: motion.progress,
+                isSwipeEnabled: swipeBetweenSettings, skipsMiddle: true
             ) { page in
                 SettingsPageView(
                     scroll: motion.scroll(page),
                     topInset: SettingsMotion.headerHeight(for: page, openHeight: openHeight),
+                    shrinkRange: SettingsMotion.shrinkRange(openHeight),
                     onScroll: { if page == .content { followSection() } }
                 ) { content(page) }
+                .overlay(alignment: .top) {
+                    PageTop(page: page, motion: motion, openHeight: openHeight, onSelectModule: show)
+                }
             }
             BottomFade(motion: motion)
             SettingsHeader(
                 motion: motion, openHeight: openHeight, onSelectPage: { motion.page = $0 },
                 onSelectModule: show)
         }
+        .onChange(of: openHeight, initial: true) { motion.openHeight = openHeight }
         .background(SettingsStyle.background)
         .background(SettingsWheelMonitor(motion: motion))
         .foregroundStyle(NotchTheme.text)
@@ -101,10 +110,12 @@ struct SettingsView: View {
 private struct SettingsPageView<Content: View>: View {
     let scroll: PageScroll
     let topInset: CGFloat
+    let shrinkRange: CGFloat
     let onScroll: () -> Void
     @ViewBuilder let content: () -> Content
 
     @Default(.settingsSoftness) private var softness
+    @Default(.settingsPreviewShrink) private var shrinks
 
     var body: some View {
         ScrollView(.vertical) {
@@ -116,6 +127,8 @@ private struct SettingsPageView<Content: View>: View {
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 30)
             .padding(.bottom, 24)
+            // Même une page courte peut défiler assez pour garder l'aperçu réduit en y arrivant.
+            .frame(minHeight: shrinks ? scroll.viewportHeight + shrinkRange : nil, alignment: .top)
             .coordinateSpace(name: SettingsView.pageSpace)
             .background(ScrollViewFinder(scroller: scroll.scroller))
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView(axis: .vertical)) } action: { frame in
