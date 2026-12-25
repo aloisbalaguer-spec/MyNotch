@@ -69,9 +69,7 @@ struct OpenNotchView: View {
         }
         .foregroundStyle(NotchTheme.text)
         .background {
-            PaneBackdrops(
-                modules: modules, progress: progress,
-                headerHeight: NotchMetrics.headerHeight(closedHeight: vm.effectiveClosedNotchHeight))
+            PaneBackdrops(modules: modules, progress: progress)
                 // Jusqu'aux bords de l'encoche, dont la forme découpe le reste.
                 .padding(.horizontal, -cornerRadiusInsets.opened.top)
         }

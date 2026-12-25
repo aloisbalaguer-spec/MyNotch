@@ -11,25 +11,25 @@ import SwiftUI
 struct PaneBackdrops: View {
     let modules: [NotchViews]
     let progress: PagerProgress
-    let headerHeight: CGFloat
 
     var body: some View {
         ZStack {
             layer(.music) { _ in MusicBackdrop() }
             layer(.weather) { WeatherBackdrop(isActive: $0) }
         }
-        .overlay(alignment: .top) {
-            LinearGradient(
-                stops: [
-                    .init(color: .black, location: 0), .init(color: .black.opacity(0.75), location: 0.45),
-                    .init(color: .clear, location: 1),
-                ], startPoint: .top, endPoint: .bottom
-            )
-            .frame(height: headerHeight + 26)
-        }
+        .overlay { Self.fade }
         .overlay { AppWave() }
         .allowsHitTesting(false)
     }
+
+    /// Du noir pur, sous l'encoche, à la couleur tout en bas. La courbe est plate aux deux bouts :
+    /// aucune limite ne se voit.
+    private static let fade = LinearGradient(
+        stops: (0...24).map { step in
+            let t = Double(step) / 24
+            let eased = t * t * t * (t * (6 * t - 15) + 10)
+            return .init(color: .black.opacity(1 - eased), location: 0.04 + 0.96 * t)
+        }, startPoint: .top, endPoint: .bottom)
 
     @ViewBuilder
     private func layer(_ module: NotchViews, @ViewBuilder content: (Bool) -> some View) -> some View {
