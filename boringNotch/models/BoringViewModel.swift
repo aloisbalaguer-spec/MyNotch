@@ -37,6 +37,9 @@ class BoringViewModel: NSObject, ObservableObject {
     @Published var notchSize: CGSize = getClosedNotchSize()
     @Published var closedNotchSize: CGSize = getClosedNotchSize()
     
+    /// Position des onglets, partagée par l'encoche et la barre posée dessous.
+    @MainActor private(set) lazy var pager = PagerProgress()
+
     let webcamManager = WebcamManager.shared
     @Published var isCameraExpanded: Bool = false
     @Published var isRequestingAuthorization: Bool = false

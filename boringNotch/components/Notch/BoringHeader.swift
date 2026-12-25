@@ -13,7 +13,6 @@ import SwiftUI
 struct BoringHeader<Leading: View>: View {
     @EnvironmentObject var vm: BoringViewModel
     @ObservedObject var batteryModel = BatteryStatusViewModel.shared
-    @ObservedObject var coordinator = BoringViewCoordinator.shared
     @Default(.showMirror) private var showMirror
     @Default(.settingsIconInNotch) private var settingsIconInNotch
     @Default(.showBatteryIndicator) private var showBatteryIndicator
@@ -37,28 +36,18 @@ struct BoringHeader<Leading: View>: View {
         .padding(.top, 3)
     }
 
-    @ViewBuilder
     private var trailing: some View {
-        if isHUDType(coordinator.sneakPeek.type) && coordinator.sneakPeek.show && Defaults[.showOpenNotchHUD] {
-            OpenNotchHUD(
-                type: $coordinator.sneakPeek.type, value: $coordinator.sneakPeek.value,
-                icon: $coordinator.sneakPeek.icon
-            )
-            .transition(.opacity)
-        } else {
             HStack(spacing: 3) {
                 if showBatteryIndicator {
                     BoringBatteryView(
-                        batteryWidth: 26,
                         isCharging: batteryModel.isCharging,
                         isInLowPowerMode: batteryModel.isInLowPowerMode,
                         isPluggedIn: batteryModel.isPluggedIn,
                         levelBattery: batteryModel.levelBattery,
                         maxCapacity: batteryModel.maxCapacity,
-                        timeToFullCharge: batteryModel.timeToFullCharge,
-                        isForNotification: false
+                        timeToFullCharge: batteryModel.timeToFullCharge
                     )
-                    .padding(.trailing, 4)
+                    .padding(.trailing, 6)
                 }
                 if showMirror {
                     headerButton("web.camera", "Mirror") { vm.toggleCameraPreview() }
@@ -75,7 +64,6 @@ struct BoringHeader<Leading: View>: View {
                     }
                 }
             }
-        }
     }
 
     private func headerButton(
@@ -83,14 +71,5 @@ struct BoringHeader<Leading: View>: View {
     ) -> some View {
         NotchIconButton(icon: icon, label: label, diameter: 26, iconSize: 12, tint: NotchTheme.secondary,
             action: action)
-    }
-
-    private func isHUDType(_ type: SneakContentType) -> Bool {
-        switch type {
-        case .volume, .brightness, .backlight, .mic:
-            return true
-        default:
-            return false
-        }
     }
 }

@@ -33,6 +33,7 @@ public enum NotchViews: String, CaseIterable, Identifiable {
     case weather
     case bluetooth
     case shelf
+    case apps
 
     public var id: String { rawValue }
 }

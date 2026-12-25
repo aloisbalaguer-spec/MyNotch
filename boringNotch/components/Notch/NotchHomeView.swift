@@ -4,7 +4,7 @@
 //
 //  Created by Hugo Persson on 2024-08-18.
 //  Modified by Harsh Vardhan Goswami & Richard Kunkli & Mustafa Ramadan
-//  Refait pour MyNotch : trois présentations, lecture centrée sur la barre de temps.
+//  Refait pour MyNotch : lecteur et paroles, ou grande pochette.
 //
 
 import Defaults
@@ -12,63 +12,80 @@ import SwiftUI
 
 // MARK: - Panneau Musique
 
+/// Le lecteur à gauche, les paroles à droite ; sans paroles, une grande pochette.
 struct MusicPane: View {
     @ObservedObject private var musicManager = MusicManager.shared
-    @Default(.musicLayout) private var layout
+    @Default(.enableLyrics) private var enableLyrics
     @Environment(\.notchScale) private var scale
     @Environment(\.isNotchPreview) private var isPreview
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var hasLyrics: Bool {
+        enableLyrics && musicManager.hasTrack
+            && (!musicManager.syncedLyrics.isEmpty
+                || !musicManager.currentLyrics.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    }
 
     var body: some View {
         if musicManager.hasTrack || isPreview {
-            switch layout {
-            case .classic: classic
-            case .upNext: upNext
-            case .centered: centered
+            Group {
+                if hasLyrics { withLyrics } else { withArtwork }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .transition(.opacity)
+            .animation(reduceMotion ? nil : NotchTheme.openAnimation, value: hasLyrics)
         } else {
             NotchEmptyPane(icon: "music.note", message: "Nothing playing")
         }
     }
 
-    private var classic: some View {
-        HStack(spacing: 18 * scale) {
-            AlbumArtView(size: 128 * scale, cornerRadius: 18 * scale)
-            player(spacing: 9 * scale)
-        }
-        .frame(maxHeight: .infinity)
-    }
-
-    private var upNext: some View {
-        HStack(spacing: 16 * scale) {
-            AlbumArtView(size: 100 * scale, cornerRadius: 16 * scale)
-            player(spacing: 7 * scale)
-            NextEventTile().frame(width: 178 * scale, height: 134 * scale)
-        }
-        .frame(maxHeight: .infinity)
-    }
-
-    private func player(spacing: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: spacing) {
-            TrackInfo()
-            PlaybackBar()
-            MusicControls()
-        }
-    }
-
-    private var centered: some View {
-        VStack(spacing: 7 * scale) {
-            HStack(spacing: 12 * scale) {
-                AlbumArtView(size: 46 * scale, cornerRadius: 12 * scale)
-                TrackInfo(isCompact: true)
-                NotchVisualizer()
-            }
-            Group {
+    private var withLyrics: some View {
+        HStack(spacing: 26 * scale) {
+            VStack(spacing: 12 * scale) {
+                HStack(spacing: 12 * scale) {
+                    AlbumArtView(size: 58 * scale, cornerRadius: 11 * scale)
+                    TrackInfo()
+                }
                 PlaybackBar()
                 MusicControls()
             }
-            .padding(.horizontal, 68 * scale)
+            .frame(width: 292 * scale)
+            LyricsView()
         }
-        .frame(maxHeight: .infinity)
+    }
+
+    private var withArtwork: some View {
+        HStack(spacing: 24 * scale) {
+            AlbumArtView(size: 156 * scale, cornerRadius: 20 * scale)
+            VStack(alignment: .leading, spacing: 13 * scale) {
+                TrackInfo(isLarge: true)
+                PlaybackBar()
+                MusicControls()
+            }
+        }
+    }
+}
+
+/// Les couleurs de la pochette, derrière tout l'onglet.
+struct MusicBackdrop: View {
+    @ObservedObject private var musicManager = MusicManager.shared
+    @Environment(\.isNotchPreview) private var isPreview
+
+    var body: some View {
+        if musicManager.hasTrack || isPreview {
+            GeometryReader { geo in
+                Image(nsImage: musicManager.albumArt)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    .scaleEffect(1.25)
+                    .blur(radius: 48, opaque: true)
+                    .saturation(1.25)
+                    .overlay(Color.black.opacity(0.52))
+            }
+            .id(musicManager.songTitle)
+            .transition(.opacity.animation(.easeInOut(duration: 0.8)))
+        }
     }
 }
 
@@ -86,7 +103,6 @@ private struct AlbumArtView: View {
     let cornerRadius: CGFloat
 
     @ObservedObject private var musicManager = MusicManager.shared
-    @Default(.lightingEffect) private var lightingEffect
 
     var body: some View {
         Button(action: musicManager.openMusicApp) {
@@ -97,28 +113,16 @@ private struct AlbumArtView: View {
                 .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
         }
         .buttonStyle(NotchPressStyle())
-        .background { if lightingEffect { glow } }
         .accessibilityLabel(Text("Open music app"))
         .help(Text("Open music app"))
-    }
-
-    private var glow: some View {
-        Image(nsImage: musicManager.albumArt)
-            .resizable()
-            .frame(width: size, height: size)
-            .scaleEffect(1.3)
-            .blur(radius: 40)
-            .opacity(musicManager.isPlaying ? 0.5 : 0)
-            .allowsHitTesting(false)
     }
 }
 
 private struct TrackInfo: View {
-    var isCompact = false
+    var isLarge = false
 
     @ObservedObject private var musicManager = MusicManager.shared
     @Default(.showAlbumName) private var showAlbumName
-    @Default(.enableLyrics) private var enableLyrics
     @Environment(\.notchScale) private var scale
     @Environment(\.isNotchPreview) private var isPreview
 
@@ -137,49 +141,91 @@ private struct TrackInfo: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            if isCompact {
-                Text(title).font(titleFont).lineLimit(1)
-            } else {
-                GeometryReader { geo in
-                    MarqueeText(
-                        .constant(title), font: titleFont, nsFont: .title3,
-                        textColor: NotchTheme.text, frameWidth: geo.size.width)
-                }
-                .frame(height: 19 * scale)
+            GeometryReader { geo in
+                MarqueeText(
+                    .constant(title), font: titleFont, nsFont: isLarge ? .title1 : .title3,
+                    textColor: NotchTheme.text, frameWidth: geo.size.width)
             }
+            .frame(height: (isLarge ? 28 : 20) * scale)
             Text(subtitle)
-                .font(.system(size: 14 * scale))
-                .foregroundStyle(NotchTheme.secondary)
+                .font(.system(size: (isLarge ? 14.5 : 12.5) * scale))
+                .foregroundStyle(.white.opacity(0.7))
                 .lineLimit(1)
-            if enableLyrics { LyricLine() }
         }
     }
 
-    private var titleFont: Font { .system(size: 15 * scale, weight: .semibold) }
+    private var titleFont: Font { .system(size: (isLarge ? 22 : 16) * scale, weight: .bold) }
 }
 
-private struct LyricLine: View {
+/// La ligne chantée en grand, ses voisines autour ; elles glissent à chaque vers.
+private struct LyricsView: View {
     @ObservedObject private var musicManager = MusicManager.shared
+    @EnvironmentObject private var vm: BoringViewModel
     @Environment(\.notchScale) private var scale
-    @Environment(\.notchAccent) private var accent
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 0.25, paused: !musicManager.isPlaying)) { context in
-            Text(line(at: context.date))
-                .font(.system(size: 12 * scale))
-                .foregroundStyle(accent)
-                .lineLimit(1)
+        if musicManager.syncedLyrics.isEmpty {
+            ScrollView(.vertical) {
+                Text(musicManager.currentLyrics)
+                    .font(.system(size: 14.5 * scale, weight: .semibold)).lineSpacing(5)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 14)
+            }
+            .scrollIndicators(.never)
+            .mask(fade)
+            .onHover { vm.isHoveringCalendar = $0 }
+            .onDisappear { vm.isHoveringCalendar = false }
+        } else {
+            TimelineView(.animation(minimumInterval: 0.2, paused: !musicManager.isPlaying)) { context in
+                SyncedLyrics(
+                    lines: musicManager.syncedLyrics.map(\.text),
+                    current: LyricsTiming.index(
+                        at: musicManager.estimatedPlaybackPosition(at: context.date),
+                        in: musicManager.syncedLyrics.map(\.time)))
+            }
         }
     }
 
-    private func line(at date: Date) -> String {
-        if musicManager.isFetchingLyrics { return String(localized: "Loading lyrics…") }
-        if !musicManager.syncedLyrics.isEmpty {
-            return musicManager.lyricLine(at: musicManager.estimatedPlaybackPosition(at: date))
+    private var fade: some View {
+        LinearGradient(
+            stops: [
+                .init(color: .clear, location: 0), .init(color: .black, location: 0.12),
+                .init(color: .black, location: 0.88), .init(color: .clear, location: 1),
+            ], startPoint: .top, endPoint: .bottom)
+    }
+}
+
+enum LyricsTiming {
+    /// La dernière ligne commencée ; -1 avant la première.
+    static func index(at position: Double, in times: [Double]) -> Int {
+        (times.firstIndex { $0 > position } ?? times.count) - 1
+    }
+}
+
+private struct SyncedLyrics: View, Equatable {
+    let lines: [String]
+    let current: Int
+    @Environment(\.notchScale) private var scale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    static func == (a: Self, b: Self) -> Bool { a.current == b.current && a.lines == b.lines }
+
+    var body: some View {
+        let shown = (current - 1...current + 2).filter(lines.indices.contains)
+        VStack(alignment: .leading, spacing: 9 * scale) {
+            ForEach(shown, id: \.self) { index in
+                Text(lines[index].isEmpty ? "♪" : lines[index])
+                    .font(.system(size: 19 * scale, weight: .bold))
+                    .lineLimit(index == current ? 2 : 1)
+                    .minimumScaleFactor(0.8)
+                    .scaleEffect(index == current ? 1 : 0.82, anchor: .leading)
+                    .opacity(index == current ? 1 : index < current ? 0.28 : 0.42)
+                    .transition(.opacity)
+            }
         }
-        let plain = musicManager.currentLyrics.trimmingCharacters(in: .whitespacesAndNewlines)
-        return plain.isEmpty
-            ? String(localized: "No lyrics found") : plain.replacingOccurrences(of: "\n", with: " ")
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .clipped()
+        .animation(reduceMotion ? nil : .spring(response: 0.55, dampingFraction: 0.9), value: current)
     }
 }
 
@@ -189,7 +235,6 @@ private struct PlaybackBar: View {
     @ObservedObject private var musicManager = MusicManager.shared
     @Default(.showTrackTime) private var showTrackTime
     @Environment(\.notchScale) private var scale
-    @Environment(\.notchAccent) private var accent
 
     @State private var isDragging = false
     @State private var draggedValue: Double = 0
@@ -206,7 +251,7 @@ private struct PlaybackBar: View {
                 CustomSlider(
                     value: Binding(get: { position }, set: { draggedValue = $0 }),
                     range: 0...max(musicManager.songDuration, 0),
-                    color: accent,
+                    color: .white,
                     dragging: $isDragging,
                     lastDragged: $lastDragged,
                     onValueChange: { _ in MusicManager.shared.seek(to: draggedValue) }
@@ -231,7 +276,7 @@ private struct PlaybackBar: View {
         Text(Duration.seconds(seconds.isFinite ? seconds.rounded(.down) : 0).formatted(
             .time(pattern: seconds >= 3600 ? .hourMinuteSecond : .minuteSecond)))
             .font(.system(size: 11.5 * scale).monospacedDigit())
-            .foregroundStyle(NotchTheme.secondary)
+            .foregroundStyle(.white.opacity(0.7))
             .fixedSize()
     }
 }
@@ -244,7 +289,6 @@ struct MusicControls: View {
     @ObservedObject private var musicManager = MusicManager.shared
     @Default(.musicControlSlots) private var slots
     @Environment(\.notchScale) private var scale
-    @Environment(\.notchAccent) private var accent
 
     var body: some View {
         let sides = Self.sides(of: slots)
@@ -272,11 +316,11 @@ struct MusicControls: View {
     private var playButton: some View {
         Button(action: musicManager.togglePlay) {
             Image(systemName: musicManager.isPlaying ? "pause.fill" : "play.fill")
-                .font(.system(size: 14 * scale, weight: .semibold))
+                .font(.system(size: 16 * scale, weight: .semibold))
                 .foregroundStyle(NotchTheme.onAccent)
                 .contentTransition(.symbolEffect(.replace))
-                .frame(width: 32 * scale, height: 32 * scale)
-                .background(Circle().fill(accent))
+                .frame(width: 38 * scale, height: 38 * scale)
+                .background(Circle().fill(.white))
                 .contentShape(Circle())
         }
         .buttonStyle(NotchPressStyle())
@@ -325,37 +369,6 @@ struct MusicControls: View {
         NotchIconButton(
             icon: name, label: label, isActive: isActive, diameter: 32 * scale,
             iconSize: 13 * scale, action: action)
-    }
-}
-
-// MARK: - Ensuite
-
-private struct NextEventTile: View {
-    @ObservedObject private var calendarManager = CalendarManager.shared
-    private let weather = WeatherManager.shared
-    @Default(.showWeather) private var showWeather
-    @State private var event: EventModel?
-    @Environment(\.notchScale) private var scale
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Up next")
-                .font(.system(size: 12 * scale, weight: .semibold))
-                .foregroundStyle(NotchTheme.secondary)
-            if let event {
-                EventRow(event: event)
-            } else {
-                Text("Nothing planned")
-                    .font(.system(size: 13 * scale)).foregroundStyle(NotchTheme.secondary)
-            }
-            Spacer(minLength: 0)
-            if showWeather, weather.report != nil { WeatherSlot() }
-        }
-        .padding(.vertical, 11 * scale)
-        .padding(.horizontal, 13 * scale)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 16).fill(NotchTheme.tile))
-        .task { event = await calendarManager.nextEventToday() }
     }
 }
 

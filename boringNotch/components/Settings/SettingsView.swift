@@ -22,7 +22,6 @@ struct SettingsView: View {
     private let coordinator = BoringViewCoordinator.shared
     @Default(.notchAccent) private var notchAccent
     @Default(.panelSize) private var panelSize
-    @Default(.tabBarStyle) private var tabBarStyle
     @Default(.swipeBetweenSettings) private var swipeBetweenSettings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -37,7 +36,7 @@ struct SettingsView: View {
 
     private var openHeight: CGFloat {
         NotchMetrics.openSize(
-            panel: panelSize, tabBar: tabBarStyle,
+            panel: panelSize,
             closedHeight: getClosedNotchSize(screenUUID: NSScreen.main?.displayUUID).height
         ).height
     }

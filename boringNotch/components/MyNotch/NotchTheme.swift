@@ -64,65 +64,17 @@ enum NotchAccent: String, CaseIterable, Identifiable, Defaults.Serializable {
 }
 
 enum TabBarStyle: String, CaseIterable, Identifiable, Defaults.Serializable {
-    case icons, names, bottom
+    case icons, bottom
 
     var id: String { rawValue }
 
-    /// Hauteur ajoutée au panneau quand la barre n'est pas dans l'en-tête.
-    var extraHeight: CGFloat {
-        switch self {
-        case .icons: return 0
-        case .names: return 38
-        case .bottom: return 40
-        }
-    }
+    /// Place prise sous l'encoche par la barre décrochée.
+    var detachedHeight: CGFloat { self == .bottom ? GlassTabBar.gap + GlassTabBar.height : 0 }
 
     var label: LocalizedStringKey {
         switch self {
         case .icons: return "Icons"
-        case .names: return "Names"
         case .bottom: return "At the bottom"
-        }
-    }
-}
-
-enum MusicLayout: String, CaseIterable, Identifiable, Defaults.Serializable {
-    case classic, upNext, centered
-
-    var id: String { rawValue }
-
-    var label: LocalizedStringKey {
-        switch self {
-        case .classic: return "Classic"
-        case .upNext: return "With what's next"
-        case .centered: return "Centered"
-        }
-    }
-}
-
-enum CalendarLayout: String, CaseIterable, Identifiable, Defaults.Serializable {
-    case week, list, next
-
-    var id: String { rawValue }
-
-    var label: LocalizedStringKey {
-        switch self {
-        case .week: return "Week"
-        case .list: return "List"
-        case .next: return "Next event"
-        }
-    }
-}
-
-enum ShelfLayout: String, CaseIterable, Identifiable, Defaults.Serializable {
-    case tiles, list
-
-    var id: String { rawValue }
-
-    var label: LocalizedStringKey {
-        switch self {
-        case .tiles: return "Tiles"
-        case .list: return "List"
         }
     }
 }
@@ -159,7 +111,7 @@ enum PanelSize: String, CaseIterable, Identifiable, Defaults.Serializable {
 }
 
 enum ClosedSlot: String, CaseIterable, Identifiable, Defaults.Serializable {
-    case artwork, visualizer, timer, weather, battery, none
+    case artwork, visualizer, timer, weather, battery, shelf, none
 
     var id: String { rawValue }
 
@@ -170,6 +122,7 @@ enum ClosedSlot: String, CaseIterable, Identifiable, Defaults.Serializable {
         case .timer: return "Timers"
         case .weather: return "Weather"
         case .battery: return "Battery"
+        case .shelf: return "Shelf"
         case .none: return "Nothing"
         }
     }
@@ -180,22 +133,19 @@ extension Defaults.Keys {
     /// Couleur propre à un module ; un module absent suit la couleur d'accent.
     static let moduleAccents = Key<[String: NotchAccent]>("moduleAccents", default: [:])
     static let tabBarStyle = Key<TabBarStyle>("tabBarStyle", default: .icons)
-    static let musicLayout = Key<MusicLayout>("musicLayout", default: .classic)
     static let panelSize = Key<PanelSize>("panelSize", default: .regular)
     static let closedLeftSlot = Key<ClosedSlot>("closedLeftSlot", default: .artwork)
     static let closedRightSlot = Key<ClosedSlot>("closedRightSlot", default: .visualizer)
+    /// Un minuteur en marche ou des fichiers en attente prennent la place des éléments choisis.
+    static let closedNotchAdapts = Key<Bool>("closedNotchAdapts", default: true)
     static let swipeBetweenTabs = Key<Bool>("swipeBetweenTabs", default: true)
     static let showAlbumName = Key<Bool>("showAlbumName", default: true)
     static let showTrackTime = Key<Bool>("showTrackTime", default: true)
     static let moduleOrder = Key<[NotchViews]>("moduleOrder", default: NotchViews.allCases)
     static let showMusic = Key<Bool>("showMusic", default: true)
-    static let calendarLayout = Key<CalendarLayout>("calendarLayout", default: .week)
     static let showEventHours = Key<Bool>("showEventHours", default: true)
     static let showEventPlace = Key<Bool>("showEventPlace", default: true)
     static let showReminders = Key<Bool>("showReminders", default: true)
-    static let shelfLayout = Key<ShelfLayout>("shelfLayout", default: .tiles)
-    static let showShelfDropZone = Key<Bool>("showShelfDropZone", default: true)
-    static let showShelfShare = Key<Bool>("showShelfShare", default: true)
     static let profileButtonInNotch = Key<Bool>("profileButtonInNotch", default: true)
 }
 
@@ -215,6 +165,7 @@ struct EnabledModules: DynamicProperty {
     @Default(.showWeather) private var weather
     @Default(.showBluetooth) private var bluetooth
     @Default(.boringShelf) private var shelf
+    @Default(.showApps) private var apps
 
     var wrappedValue: [NotchViews] { NotchViews.enabled }
 }
@@ -229,6 +180,7 @@ extension NotchViews {
         case .weather: return "Weather"
         case .bluetooth: return "Bluetooth"
         case .shelf: return "Shelf"
+        case .apps: return "Apps"
         }
     }
 
@@ -241,6 +193,7 @@ extension NotchViews {
         case .weather: return "cloud.sun.fill"
         case .bluetooth: return "airpodspro"
         case .shelf: return "tray.fill"
+        case .apps: return "square.grid.2x2.fill"
         }
     }
 
@@ -264,6 +217,7 @@ extension NotchViews {
         case .weather: return .showWeather
         case .bluetooth: return .showBluetooth
         case .shelf: return .boringShelf
+        case .apps: return .showApps
         }
     }
 

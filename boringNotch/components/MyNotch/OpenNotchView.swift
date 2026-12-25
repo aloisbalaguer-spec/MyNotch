@@ -12,7 +12,7 @@ struct OpenNotchView: View {
     @EnvironmentObject var vm: BoringViewModel
     @ObservedObject private var coordinator = BoringViewCoordinator.shared
     @ObservedObject private var webcamManager = WebcamManager.shared
-    @State private var progress = PagerProgress()
+    private var progress: PagerProgress { vm.pager }
 
     @EnabledModules private var modules
     @Environment(\.isNotchPreview) private var isPreview
@@ -33,17 +33,10 @@ struct OpenNotchView: View {
                 if tabBarStyle == .icons {
                     tabBar
                 } else {
-                    Text(coordinator.currentView.label)
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundStyle(NotchTheme.text)
-                        .padding(.leading, 4)
+                    PaneTitle(module: coordinator.currentView).padding(.leading, 4)
                 }
             }
             .frame(height: NotchMetrics.headerHeight(closedHeight: vm.effectiveClosedNotchHeight))
-
-            if tabBarStyle == .names {
-                tabBar.frame(height: tabBarStyle.extraHeight, alignment: .bottom)
-            }
 
             HStack(spacing: 0) {
                 if modules.isEmpty {
@@ -73,19 +66,21 @@ struct OpenNotchView: View {
             .padding(.top, 8 * panelSize.scale)
             .padding(.bottom, 16 * panelSize.scale)
             .animation(NotchTheme.openAnimation, value: isCameraShown)
-
-            if tabBarStyle == .bottom {
-                tabBar.frame(height: tabBarStyle.extraHeight, alignment: .top)
-            }
         }
         .foregroundStyle(NotchTheme.text)
+        .background {
+            PaneBackdrops(
+                modules: modules, progress: progress,
+                headerHeight: NotchMetrics.headerHeight(closedHeight: vm.effectiveClosedNotchHeight))
+                // Jusqu'aux bords de l'encoche, dont la forme découpe le reste.
+                .padding(.horizontal, -cornerRadiusInsets.opened.top)
+        }
         .environment(\.notchAccent, notchAccent.color)
     }
 
     private var tabBar: some View {
         TabSelectionView(
-            modules: modules, style: tabBarStyle, progress: progress,
-            selection: $coordinator.currentView)
+            modules: modules, progress: progress, selection: $coordinator.currentView)
     }
 
     @ViewBuilder
@@ -98,6 +93,20 @@ struct OpenNotchView: View {
         case .weather: WeatherPane()
         case .bluetooth: BluetoothPane()
         case .shelf: ShelfView()
+        case .apps: AppsPane()
+        }
+    }
+}
+
+/// Le nom de l'onglet, ou celui de l'app sous la souris.
+private struct PaneTitle: View {
+    let module: NotchViews
+
+    var body: some View {
+        if module == .apps, let app = AppLauncher.shared.hovered {
+            AppCaption(app: app)
+        } else {
+            Text(module.label).font(.system(size: 13, weight: .semibold)).foregroundStyle(NotchTheme.text)
         }
     }
 }

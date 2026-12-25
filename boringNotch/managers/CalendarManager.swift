@@ -193,6 +193,11 @@ class CalendarManager: ObservableObject {
         self.events = eventsResult
     }
     
+    /// Les événements d'une période, sans toucher au jour affiché.
+    func events(from start: Date, to end: Date) async -> [EventModel] {
+        await calendarService.events(from: start, to: end, calendars: selectedCalendars.map { $0.id })
+    }
+
     /// Prochain événement du jour, sans toucher au jour affiché par le calendrier.
     func nextEventToday() async -> EventModel? {
         let now = Date()

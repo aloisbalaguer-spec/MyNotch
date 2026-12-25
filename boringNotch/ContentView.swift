@@ -25,6 +25,8 @@ struct ContentView: View {
     @ObservedObject var volumeManager = VolumeManager.shared
     private let clock = NotchClock.shared
     private let weather = WeatherManager.shared
+    private let notices = NoticeCenter.shared
+    @ObservedObject private var shelf = ShelfStateViewModel.shared
     @State private var hoverTask: Task<Void, Never>?
     @State private var isHovering: Bool = false
     @State private var anyDropDebounceTask: Task<Void, Never>?
@@ -38,6 +40,7 @@ struct ContentView: View {
     @Default(.panelSize) private var panelSize
     @Default(.tabBarStyle) private var tabBarStyle
     @Default(.closedLeftSlot) private var closedLeftSlot
+    @Default(.closedNotchAdapts) private var closedNotchAdapts
     @Default(.closedRightSlot) private var closedRightSlot
 
     private let animationSpring = NotchTheme.openAnimation
@@ -48,14 +51,13 @@ struct ContentView: View {
             isMusicVisible: (musicManager.isPlaying || !musicManager.isPlayerIdle)
                 && coordinator.musicLiveActivityEnabled,
             isTimerVisible: clock.isTiming, isWeatherVisible: weather.report != nil,
+            shelfCount: Defaults[.boringShelf] ? shelf.items.count : 0,
+            rainMinutes: weather.rainMinutes, isAutomatic: closedNotchAdapts,
             height: vm.effectiveClosedNotchHeight)
     }
 
-    /// Titre et artiste de chaque côté, au changement de morceau (aperçu « en ligne »).
-    private var isInlineTrackShown: Bool {
-        coordinator.expandingView.show && coordinator.expandingView.type == .music
-            && Defaults[.sneakPeekStyles] == .inline
-    }
+    private var closedNotice: NotchNotice? { vm.notchState == .closed ? notices.current : nil }
+    private var isLevelShown: Bool { coordinator.sneakPeek.show && coordinator.sneakPeek.type.isLevel }
 
     private var topCornerRadius: CGFloat {
        ((vm.notchState == .open) && Defaults[.cornerRadiusScaling])
@@ -75,13 +77,7 @@ struct ContentView: View {
     private var computedChinWidth: CGFloat {
         var chinWidth: CGFloat = vm.closedNotchSize.width
 
-        if coordinator.notice != nil && vm.notchState == .closed {
-            chinWidth += 2 * NotchNoticeView.sideWidth
-        } else if coordinator.expandingView.type == .battery && coordinator.expandingView.show
-            && vm.notchState == .closed && Defaults[.showPowerStatusNotifications]
-        {
-            chinWidth = 640
-        } else if vm.notchState == .closed && !vm.hideOnClosed {
+        if vm.notchState == .closed && !vm.hideOnClosed {
             if !closedLayout.isEmpty {
                 chinWidth += 2 * (closedLayout.sideWidth + ClosedNotchLayout.spacing + 2)
             } else if showNotHumanFace {
@@ -128,15 +124,13 @@ struct ContentView: View {
                         vm.effectiveClosedNotchHeight == 0 ? 10 : 0
                     )
                 
+                VStack(spacing: 0) {
                 mainLayout
                     .animation(reduceMotion ? nil : NotchTheme.openAnimation, value: vm.notchState)
                     .animation(.smooth, value: gestureProgress)
                     .contentShape(Rectangle())
-                    .onHover { hovering in
-                        handleHover(hovering)
-                    }
                     .onTapGesture {
-                        doOpen()
+                        doOpen(on: noticeModule)
                     }
                     .conditionalModifier(Defaults[.enableGestures]) { view in
                         view
@@ -199,6 +193,14 @@ struct ContentView: View {
                         //                    }
                         //                    .keyboardShortcut("E", modifiers: .command)
                     }
+                if vm.notchState == .open && !vm.isShowingWelcome {
+                    UnderNotchBar(vm: vm)
+                        .transition(.opacity.combined(with: .offset(y: -14)))
+                }
+                }
+                // L'encoche et la barre ne font qu'un pour la souris : passer de l'une à l'autre
+                // ne ferme rien.
+                .onHover(perform: handleHover)
                 if vm.chinHeight > 0 {
                     Rectangle()
                         .fill(Color.black.opacity(0.01))
@@ -208,7 +210,6 @@ struct ContentView: View {
         }
         .padding(.bottom, 8)
         .frame(maxWidth: windowSize.width, maxHeight: windowSize.height, alignment: .top)
-        .compositingGroup()
         .scaleEffect(
             x: gestureScale,
             y: gestureScale,
@@ -251,46 +252,19 @@ struct ContentView: View {
     func NotchLayout() -> some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading) {
-                    if let notice = coordinator.notice, vm.notchState == .closed {
-                        NotchNoticeView(
+                    if isLevelShown, vm.notchState == .closed {
+                        ClosedLevelView(
+                            type: coordinator.sneakPeek.type, value: coordinator.sneakPeek.value,
+                            notchWidth: vm.closedNotchSize.width, height: vm.closedNotchSize.height)
+                            .transition(.opacity)
+                    } else if let notice = closedNotice {
+                        ClosedNoticeView(
                             notice: notice, notchWidth: vm.closedNotchSize.width,
-                            height: vm.closedNotchSize.height
-                        )
-                        .transition(.opacity)
-                    } else if coordinator.expandingView.type == .battery && coordinator.expandingView.show
-                        && vm.notchState == .closed && Defaults[.showPowerStatusNotifications]
-                    {
-                        HStack(spacing: 0) {
-                            HStack {
-                                Text(batteryModel.statusText)
-                                    .font(.subheadline)
-                                    .foregroundStyle(.white)
-                            }
-
-                            Rectangle()
-                                .fill(.black)
-                                .frame(width: vm.closedNotchSize.width + 10)
-
-                            HStack {
-                                BoringBatteryView(
-                                    batteryWidth: 30,
-                                    isCharging: batteryModel.isCharging,
-                                    isInLowPowerMode: batteryModel.isInLowPowerMode,
-                                    isPluggedIn: batteryModel.isPluggedIn,
-                                    levelBattery: batteryModel.levelBattery,
-                                    isForNotification: true
-                                )
-                            }
-                            .frame(width: 76, alignment: .trailing)
-                        }
-                        .frame(height: vm.effectiveClosedNotchHeight, alignment: .center)
-                      } else if coordinator.sneakPeek.show && Defaults[.inlineHUD] && (coordinator.sneakPeek.type != .music) && (coordinator.sneakPeek.type != .battery) && vm.notchState == .closed {
-                          InlineHUD(type: $coordinator.sneakPeek.type, value: $coordinator.sneakPeek.value, icon: $coordinator.sneakPeek.icon, hoverAnimation: $isHovering, gestureProgress: $gestureProgress)
-                              .transition(.opacity)
+                            height: vm.closedNotchSize.height)
+                            .id(notice.subject)
+                            .transition(.opacity)
                       } else if vm.notchState == .open {
                           EmptyView()
-                      } else if isInlineTrackShown && !vm.hideOnClosed {
-                          InlineTrackActivity()
                       } else if !closedLayout.isEmpty && !vm.hideOnClosed {
                           ClosedNotchView(layout: closedLayout, notchWidth: vm.closedNotchSize.width)
                               .transition(.opacity)
@@ -299,46 +273,6 @@ struct ContentView: View {
                        } else {
                            Rectangle().fill(.clear).frame(width: vm.closedNotchSize.width - 20, height: vm.effectiveClosedNotchHeight)
                        }
-
-                      if coordinator.sneakPeek.show {
-                          if (coordinator.sneakPeek.type != .music) && (coordinator.sneakPeek.type != .battery) && !Defaults[.inlineHUD] && vm.notchState == .closed {
-                              SystemEventIndicatorModifier(
-                                  eventType: $coordinator.sneakPeek.type,
-                                  value: $coordinator.sneakPeek.value,
-                                  icon: $coordinator.sneakPeek.icon,
-                                  sendEventBack: { newVal in
-                                      switch coordinator.sneakPeek.type {
-                                      case .volume:
-                                          VolumeManager.shared.setAbsolute(Float32(newVal))
-                                      case .brightness:
-                                          BrightnessManager.shared.setAbsolute(value: Float32(newVal))
-                                      default:
-                                          break
-                                      }
-                                  }
-                              )
-                              .padding(.bottom, 10)
-                              .padding(.leading, 4)
-                              .padding(.trailing, 8)
-                          }
-                          // Old sneak peek music
-                          else if coordinator.sneakPeek.type == .music {
-                              if vm.notchState == .closed && !vm.hideOnClosed && Defaults[.sneakPeekStyles] == .standard {
-                                  HStack(alignment: .center) {
-                                      Image(systemName: "music.note")
-                                      GeometryReader { geo in
-                                          MarqueeText(.constant(musicManager.songTitle + " - " + musicManager.artistName),  textColor: NotchTheme.secondary, minDuration: 1, frameWidth: geo.size.width)
-                                      }
-                                  }
-                                  .foregroundStyle(.gray)
-                                  .padding(.bottom, 10)
-                              }
-                          }
-                      }
-              }
-              .conditionalModifier((coordinator.sneakPeek.show && (coordinator.sneakPeek.type == .music) && vm.notchState == .closed && !vm.hideOnClosed && Defaults[.sneakPeekStyles] == .standard) || (coordinator.sneakPeek.show && (coordinator.sneakPeek.type != .music) && (vm.notchState == .closed))) { view in
-                  view
-                      .fixedSize()
               }
               .zIndex(2)
             if vm.notchState == .open {
@@ -384,25 +318,6 @@ struct ContentView: View {
     }
 
     @ViewBuilder
-    func InlineTrackActivity() -> some View {
-        let sideWidth: CGFloat = 110
-        HStack(spacing: 0) {
-            MarqueeText(
-                .constant(musicManager.songTitle), font: .system(size: 12, weight: .semibold),
-                nsFont: .callout, textColor: NotchTheme.text, minDuration: 0.4, frameWidth: sideWidth
-            )
-            .frame(width: sideWidth, height: 16)
-            Color.clear.frame(width: vm.closedNotchSize.width)
-            Text(musicManager.artistName)
-                .font(.system(size: 12))
-                .foregroundStyle(NotchTheme.secondary)
-                .lineLimit(1)
-                .frame(width: sideWidth, alignment: .trailing)
-        }
-        .frame(height: vm.effectiveClosedNotchHeight)
-    }
-
-    @ViewBuilder
     var dragDetector: some View {
         if Defaults[.boringShelf] && vm.notchState == .closed {
             Color.clear
@@ -415,6 +330,16 @@ struct ContentView: View {
         }
         } else {
             EmptyView()
+        }
+    }
+
+    /// Un clic sur une annonce ouvre l'onglet dont elle parle.
+    private var noticeModule: NotchViews? {
+        switch closedNotice?.content {
+        case .track: return .music
+        case .event: return .calendar
+        case .timerEnd: return .timer
+        case .line, nil: return nil
         }
     }
 
@@ -431,7 +356,8 @@ struct ContentView: View {
     private func handleHover(_ hovering: Bool) {
         if vm.isShowingWelcome { return }
         hoverTask?.cancel()
-        
+        notices.isHeld = hovering && notices.current?.hasButtons == true
+
         if hovering {
             withAnimation(animationSpring) {
                 isHovering = true
@@ -442,7 +368,7 @@ struct ContentView: View {
             }
             
             guard vm.notchState == .closed,
-                  !coordinator.sneakPeek.show,
+                  !coordinator.sneakPeek.show, closedNotice?.hasButtons != true,
                   Defaults[.openNotchOnHover] else { return }
             
             hoverTask = Task {
@@ -452,7 +378,8 @@ struct ContentView: View {
                 await MainActor.run {
                     guard self.vm.notchState == .closed,
                           self.isHovering,
-                          !self.coordinator.sneakPeek.show else { return }
+                          !self.coordinator.sneakPeek.show, self.closedNotice?.hasButtons != true
+                    else { return }
                     
                     self.doOpen()
                 }

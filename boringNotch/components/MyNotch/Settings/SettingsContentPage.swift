@@ -50,6 +50,7 @@ struct ContentPage: View {
         case .weather: WeatherSection()
         case .bluetooth: BluetoothSection()
         case .shelf: ShelfSection()
+        case .apps: AppsSection()
         }
     }
 }
@@ -70,7 +71,6 @@ private struct ModuleColorRow: View {
 }
 
 private struct MusicSection: View {
-    @Default(.musicLayout) private var layout
     @Default(.musicControlSlots) private var slots
     @Default(.mediaController) private var mediaController
 
@@ -86,7 +86,6 @@ private struct MusicSection: View {
     }
 
     var body: some View {
-        SettingsRow("Layout", selection: $layout, label: \.label)
         SettingsRow(title: "Details shown") {
             ChipFlow {
                 SettingsToggleChip("Album", key: .showAlbumName)
@@ -106,7 +105,6 @@ private struct MusicSection: View {
             }
             .frame(maxWidth: 460, alignment: .trailing)
         }
-        SettingsToggle("Glow behind the artwork", key: .lightingEffect)
         SettingsMenu(title: "Music source", selection: $mediaController) {
             ForEach(sources) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
         }
@@ -135,10 +133,8 @@ private struct MusicSection: View {
 
 private struct CalendarSection: View {
     @ObservedObject private var calendarManager = CalendarManager.shared
-    @Default(.calendarLayout) private var layout
 
     var body: some View {
-        SettingsRow("Layout", selection: $layout, label: \.label)
         SettingsRow(title: "Details shown") {
             ChipFlow {
                 SettingsToggleChip("Time", key: .showEventHours)
@@ -192,18 +188,10 @@ private struct CalendarSection: View {
 
 private struct ShelfSection: View {
     @ObservedObject private var quickShare = QuickShareService.shared
-    @Default(.shelfLayout) private var layout
     @Default(.quickShareProvider) private var provider
     @Default(.expandedDragDetection) private var expandedDragDetection
 
     var body: some View {
-        SettingsRow("Layout", selection: $layout, label: \.label)
-        SettingsRow(title: "Details shown") {
-            ChipFlow {
-                SettingsToggleChip("Drop area", key: .showShelfDropZone)
-                SettingsToggleChip("Share button", key: .showShelfShare)
-            }
-        }
         SettingsMenu(title: "Share with", selection: $provider) {
             ForEach(quickShare.availableProviders, id: \.id) { Text(LocalizedStringKey($0.id)).tag($0.id) }
         }

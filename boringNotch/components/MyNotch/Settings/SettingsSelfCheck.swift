@@ -88,7 +88,7 @@ extension NotchSelfCheck {
     /// Changer la taille ou les onglets de l'encoche déplace aussi tout ce qui est sous l'aperçu.
     private static func checkResize(_ host: NSView) async {
         let panel = Defaults[.panelSize], bar = Defaults[.tabBarStyle]
-        for (index, choice) in [(PanelSize.large, TabBarStyle.names), (.compact, .icons)].enumerated() {
+        for (index, choice) in [(PanelSize.large, TabBarStyle.bottom), (.compact, .icons)].enumerated() {
             Defaults[.panelSize] = choice.0
             Defaults[.tabBarStyle] = choice.1
             await pause(0.8)
@@ -117,7 +117,7 @@ extension NotchSelfCheck {
         save(host, "reglages-content-defile")
 
         let openHeight = NotchMetrics.openSize(
-            panel: Defaults[.panelSize], tabBar: Defaults[.tabBarStyle],
+            panel: Defaults[.panelSize],
             closedHeight: getClosedNotchSize(screenUUID: NSScreen.main?.displayUUID).height
         ).height
         for module in NotchViews.enabled.reversed() {

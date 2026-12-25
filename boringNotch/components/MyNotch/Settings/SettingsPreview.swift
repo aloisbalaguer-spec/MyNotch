@@ -140,12 +140,13 @@ struct NotchPreview: View {
     }
 
     private var openSize: CGSize {
-        NotchMetrics.openSize(panel: panelSize, tabBar: tabBarStyle, closedHeight: vm.closedNotchSize.height)
+        NotchMetrics.openSize(panel: panelSize, closedHeight: vm.closedNotchSize.height)
     }
 
     private var closedLayout: ClosedNotchLayout {
         ClosedNotchLayout(
             left: closedLeftSlot, right: closedRightSlot, isMusicVisible: true, isTimerVisible: true, isWeatherVisible: true,
+            shelfCount: 3, isAutomatic: false,
             height: vm.closedNotchSize.height)
     }
 
@@ -179,14 +180,9 @@ struct NotchPreview: View {
                 }
                 .frame(height: header)
                 contentZone
-            case .names:
-                Color.clear.frame(height: header)
-                zone(.tabs, "Set up tabs").frame(height: tabBarStyle.extraHeight + 4)
-                contentZone
             case .bottom:
                 Color.clear.frame(height: header)
                 contentZone
-                zone(.tabs, "Set up tabs").frame(height: tabBarStyle.extraHeight)
             }
         }
         .padding(.horizontal, 8)

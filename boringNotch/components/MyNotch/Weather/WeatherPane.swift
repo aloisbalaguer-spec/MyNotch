@@ -2,9 +2,22 @@
 //  WeatherPane.swift
 //  MyNotch
 //
+//  La courbe des 24 prochaines heures. La souris remonte le temps ; le ciel la suit.
+//
 
 import Defaults
 import SwiftUI
+
+/// L'heure montrée, partagée par la courbe et le ciel dessiné derrière tout l'onglet.
+@MainActor
+@Observable
+final class WeatherScrub {
+    static let shared = WeatherScrub()
+    /// Heures après maintenant ; nil : maintenant.
+    var offset: Double?
+
+    var date: Date { Date().addingTimeInterval((offset ?? 0) * 3600) }
+}
 
 struct WeatherPane: View {
     private let weather = WeatherManager.shared
@@ -36,8 +49,8 @@ struct WeatherPane: View {
 
 private struct WeatherContent: View {
     let report: WeatherReport
+    private let scrub = WeatherScrub.shared
 
-    @Default(.weatherLayout) private var layout
     @Default(.weatherUnit) private var unit
     @Default(.weatherPlace) private var place
     @Default(.showMinMax) private var showMinMax
@@ -47,119 +60,206 @@ private struct WeatherContent: View {
     @Default(.showWeatherPlace) private var showPlace
     @Environment(\.notchScale) private var scale
 
-    private var hasDetails: Bool { showFeelsLike || showRain || showWind || showPlace }
-
     var body: some View {
-        switch layout {
-        case .details:
-            HStack {
-                current(58)
+        VStack(spacing: 0) {
+            HStack(alignment: .top) {
+                current
                 Spacer(minLength: 16)
-                VStack(alignment: .leading, spacing: 9 * scale) { details }
-            }
-            .frame(maxHeight: .infinity)
-        case .hours, .days:
-            VStack(alignment: .leading, spacing: 12 * scale) {
-                HStack {
-                    current(44)
-                    Spacer(minLength: 16)
-                    HStack(spacing: 19 * scale) { columns }
-                }
-                if hasDetails { HStack(spacing: 16 * scale) { details } }
-            }
-            .frame(maxHeight: .infinity)
-        }
-    }
-
-    private func current(_ size: CGFloat) -> some View {
-        HStack(spacing: 14 * scale) {
-            Image(systemName: report.sky.symbol)
-                .symbolRenderingMode(.hierarchical)
-                .font(.system(size: (size - 4) * scale))
-            VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: unit.format(report.temperature)).font(.system(size: size * scale, weight: .bold))
-                HStack(spacing: 4) {
-                    Text(report.sky.label)
+                VStack(alignment: .trailing, spacing: 2) {
+                    if showPlace { Text(verbatim: placeName).fontWeight(.bold).foregroundStyle(.white).lineLimit(1) }
                     if showMinMax, let today = report.today {
-                        Text(verbatim: "· \(unit.format(today.low)) / \(unit.format(today.high))")
+                        Text(verbatim: "↓ \(unit.format(today.low))   ↑ \(unit.format(today.high))")
                     }
                 }
-                .font(.system(size: 13 * scale))
-                .foregroundStyle(NotchTheme.secondary)
-                .fixedSize()
+                .font(.system(size: 13 * scale).monospacedDigit())
+                .foregroundStyle(.white.opacity(0.88))
+                .padding(.top, 2)
             }
+            .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
+            Spacer(minLength: 0)
+            WeatherCurve(report: report).frame(height: 116 * scale)
+        }
+        .onDisappear { scrub.offset = nil }
+    }
+
+    private var placeName: String {
+        let city = place?.name.components(separatedBy: ",").first ?? ""
+        return city.isEmpty ? String(localized: "Current location") : city
+    }
+
+    private var current: some View {
+        let date = scrub.date, sky = report.sky(at: date)
+        let shown = scrub.offset == nil ? report.temperature : report.temperature(at: date)
+        return HStack(spacing: 12 * scale) {
+            WeatherIcon(sky: sky, size: 34 * scale).frame(width: 44 * scale)
+            Text(verbatim: unit.format(shown))
+                .font(.system(size: 46 * scale, weight: .bold).monospacedDigit())
+                .tracking(-1.5)
+                .frame(height: 44 * scale)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(sky.label).font(.system(size: 15 * scale, weight: .bold))
+                Text(verbatim: detail(at: date))
+                    .font(.system(size: 13 * scale).monospacedDigit()).foregroundStyle(.white.opacity(0.88))
+            }
+            .lineLimit(1)
         }
         .accessibilityElement(children: .combine)
     }
 
-    @ViewBuilder
-    private var columns: some View {
-        if layout == .hours {
-            ForEach(report.nextHours(4), id: \.date) { hour in
-                column(hour.date.formatted(.dateTime.hour()), hour.sky, unit.format(hour.temperature))
-            }
-        } else {
-            ForEach(report.days.dropFirst().prefix(4), id: \.date) { day in
-                column(
-                    day.date.formatted(.dateTime.weekday(.abbreviated)).capitalized, day.sky,
-                    unit.format(day.high), low: unit.format(day.low))
-            }
+    private func detail(at date: Date) -> String {
+        guard scrub.offset == nil else {
+            let time = date.formatted(date: .omitted, time: .shortened)
+            return [time, String(localized: "Rain \(Int(report.rainRisk(at: date).rounded())) %")].joined(separator: ", ")
         }
-    }
-
-    private func column(
-        _ title: String, _ sky: WeatherReport.Sky, _ temperature: String, low: String? = nil
-    ) -> some View {
-        VStack(spacing: 7 * scale) {
-            Text(verbatim: title).font(.system(size: 12 * scale)).foregroundStyle(NotchTheme.secondary)
-            Image(systemName: sky.symbol)
-                .symbolRenderingMode(.hierarchical)
-                .font(.system(size: 18 * scale)).frame(height: 22 * scale)
-                .accessibilityLabel(Text(sky.label))
-            HStack(spacing: 4) {
-                Text(verbatim: temperature).fontWeight(.bold)
-                if let low { Text(verbatim: low).foregroundStyle(NotchTheme.secondary) }
-            }
-            .font(.system(size: 13 * scale))
-        }
-        .fixedSize()
-        .accessibilityElement(children: .combine)
-    }
-
-    @ViewBuilder
-    private var details: some View {
-        if showFeelsLike { detail("thermometer.medium", Text("Feels like \(unit.format(report.feelsLike))")) }
-        if showRain, let rain = report.rain() { detail("drop.fill", Text("Rain \(rain) %")) }
-        if showWind { detail("wind", Text("Wind \(Int(report.wind.rounded())) km/h")) }
-        if showPlace {
-            let city = place?.name.components(separatedBy: ",").first ?? ""
-            detail("mappin", city.isEmpty ? Text("Current location") : Text(verbatim: city))
-        }
-    }
-
-    private func detail(_ icon: String, _ text: Text) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: icon).font(.system(size: 12 * scale)).foregroundStyle(.tint).frame(width: 14)
-            text.font(.system(size: 13 * scale)).lineLimit(1)
-        }
-        .accessibilityElement(children: .combine)
+        let parts = [
+            showFeelsLike ? String(localized: "Feels like \(unit.format(report.feelsLike))") : nil,
+            showRain ? report.rain().map { String(localized: "Rain \($0) %") } : nil,
+            showWind ? String(localized: "Wind \(Int(report.wind.rounded())) km/h") : nil,
+        ].compactMap { $0 }
+        return parts.isEmpty ? String(localized: "Now") : parts.joined(separator: " · ")
     }
 }
 
-/// Icône et température dans l'encoche fermée.
+struct WeatherIcon: View {
+    let sky: WeatherReport.Sky
+    let size: CGFloat
+
+    var body: some View {
+        Image(systemName: sky.symbol)
+            .symbolRenderingMode(.multicolor)
+            .font(.system(size: size))
+            .contentTransition(.symbolEffect(.replace))
+            .accessibilityLabel(Text(sky.label))
+    }
+}
+
+/// Température, pluie et heures sur 24 h.
+private struct WeatherCurve: View {
+    let report: WeatherReport
+    private let scrub = WeatherScrub.shared
+    @Environment(\.notchScale) private var scale
+
+    private static let hours = 24.0
+
+    private struct Geometry {
+        let size: CGSize, start: Date, low: Double, high: Double
+        var top: CGFloat { size.height * 0.33 }
+        var bottom: CGFloat { size.height * 0.68 }
+        var floor: CGFloat { size.height * 0.8 }
+
+        func x(_ hour: Double) -> CGFloat { size.width * hour / WeatherCurve.hours }
+        func y(_ temperature: Double) -> CGFloat {
+            bottom - (temperature - low) / max(1, high - low) * (bottom - top)
+        }
+    }
+
+    var body: some View {
+        let start = Date()
+        let samples = stride(from: 0, through: Self.hours, by: 0.5).map {
+            report.temperature(at: start.addingTimeInterval($0 * 3600))
+        }
+        GeometryReader { geo in
+            let shape = Geometry(
+                size: geo.size, start: start, low: samples.min() ?? 0, high: samples.max() ?? 1)
+            ZStack(alignment: .topLeading) {
+                Canvas { context, _ in draw(context, shape, samples) }.accessibilityHidden(true)
+                labels(shape).shadow(color: .black.opacity(0.4), radius: 2, y: 1)
+                cursor(shape)
+            }
+            .contentShape(Rectangle())
+            .onContinuousHover { phase in
+                switch phase {
+                case .active(let point):
+                    scrub.offset = min(max(point.x / geo.size.width, 0), 1) * Self.hours
+                case .ended: scrub.offset = nil
+                }
+            }
+        }
+    }
+
+    private func draw(_ context: GraphicsContext, _ shape: Geometry, _ samples: [Double]) {
+        for hour in 0..<Int(Self.hours) {
+            let risk = report.rainRisk(at: shape.start.addingTimeInterval((Double(hour) + 0.5) * 3600))
+            guard risk > 25 else { continue }
+            let height = risk / 100 * shape.size.height * 0.33
+            let bar = CGRect(
+                x: shape.x(Double(hour)) + 5, y: shape.floor - height, width: shape.x(1) - 10, height: height)
+            context.fill(
+                Path(roundedRect: bar, cornerRadius: 4), with: .color(Color(rgb: 0x5AAEFF).opacity(0.18 + risk / 260)))
+        }
+        var line = Path()
+        for (index, value) in samples.enumerated() {
+            let point = CGPoint(x: shape.x(Double(index) / 2), y: shape.y(value))
+            index == 0 ? line.move(to: point) : line.addLine(to: point)
+        }
+        var area = line
+        area.addLine(to: CGPoint(x: shape.size.width, y: shape.floor))
+        area.addLine(to: CGPoint(x: 0, y: shape.floor))
+        context.fill(
+            area,
+            with: .linearGradient(
+                Gradient(colors: [.white.opacity(0.3), .white.opacity(0)]), startPoint: CGPoint(x: 0, y: shape.top),
+                endPoint: CGPoint(x: 0, y: shape.floor)))
+        context.stroke(
+            line,
+            with: .linearGradient(
+                Gradient(colors: [Color(rgb: 0xFFD166), Color(rgb: 0xFF9E6D), Color(rgb: 0x8DB8FF)]),
+                startPoint: .zero, endPoint: CGPoint(x: shape.size.width, y: 0)),
+            style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+    }
+
+    /// Une icône et une heure toutes les trois heures, posées sur les heures pleines.
+    private func labels(_ shape: Geometry) -> some View {
+        let calendar = Calendar.current
+        let next = calendar.nextDate(
+            after: shape.start, matching: DateComponents(minute: 0), matchingPolicy: .nextTime) ?? shape.start
+        let first = next.timeIntervalSince(shape.start) / 3600 + 1
+        return ForEach(Array(stride(from: first, to: Self.hours - 0.8, by: 3)), id: \.self) { hour in
+            let date = shape.start.addingTimeInterval(hour * 3600)
+            WeatherIcon(sky: report.sky(at: date), size: 15 * scale)
+                .position(x: shape.x(hour), y: shape.y(report.temperature(at: date)) - 17 * scale)
+            Text(verbatim: date.formatted(.dateTime.hour()))
+                .font(.system(size: 11.5 * scale).monospacedDigit()).foregroundStyle(.white.opacity(0.88))
+                .fixedSize()
+                .position(x: shape.x(hour), y: shape.size.height * 0.91)
+        }
+    }
+
+    private func cursor(_ shape: Geometry) -> some View {
+        let offset = scrub.offset ?? 0
+        let y = shape.y(report.temperature(at: shape.start.addingTimeInterval(offset * 3600)))
+        return ZStack(alignment: .top) {
+            Capsule().fill(.white.opacity(scrub.offset == nil ? 0 : 0.5)).frame(width: 1.5, height: shape.floor)
+            Circle().fill(.white).frame(width: 11, height: 11)
+                .overlay(Circle().stroke(.black.opacity(0.3), lineWidth: 2.5).padding(-1.5))
+                .offset(y: y - 5.5)
+        }
+        .frame(width: 16)
+        .offset(x: shape.x(offset) - 8)
+        .animation(.interactiveSpring(response: 0.16, dampingFraction: 0.9), value: offset)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Icône et température dans l'encoche fermée, ou la pluie qui arrive.
 struct WeatherSlot: View {
+    let rainMinutes: Int?
     private let weather = WeatherManager.shared
     @Default(.weatherUnit) private var unit
-    @Default(.moduleAccents) private var moduleAccents
-    @Default(.notchAccent) private var notchAccent
 
     var body: some View {
         let report = weather.report ?? .sample
-        HStack(spacing: 5) {
-            Image(systemName: report.sky.symbol).foregroundStyle(NotchViews.weather.accent)
-            Text(verbatim: unit.format(report.temperature))
+        HStack(spacing: 6) {
+            if let rainMinutes {
+                Image(systemName: "cloud.rain.fill").symbolRenderingMode(.multicolor)
+                Text("In \(rainMinutes) min")
+            } else {
+                Image(systemName: report.sky.symbol).symbolRenderingMode(.multicolor)
+                Text(verbatim: unit.format(report.temperature))
+            }
         }
-        .font(.system(size: 12, weight: .semibold))
+        .font(.system(size: 13, weight: .semibold).monospacedDigit())
         .fixedSize()
         .accessibilityElement(children: .combine)
     }

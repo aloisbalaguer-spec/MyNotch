@@ -11,16 +11,8 @@ import Foundation
 import SwiftUI
 import os
 
-enum BluetoothLayout: String, CaseIterable, Identifiable, Defaults.Serializable {
-    case bars, rings
-
-    var id: String { rawValue }
-    var label: LocalizedStringKey { self == .bars ? "Bars" : "Rings" }
-}
-
 extension Defaults.Keys {
     static let showBluetooth = Key<Bool>("showBluetooth", default: true)
-    static let bluetoothLayout = Key<BluetoothLayout>("bluetoothLayout", default: .bars)
     static let showDeviceLevel = Key<Bool>("showDeviceLevel", default: true)
     static let showDeviceName = Key<Bool>("showDeviceName", default: true)
     static let hiddenDevices = Key<[String]>("hiddenDevices", default: [])
@@ -33,6 +25,10 @@ struct BluetoothDevice: Identifiable, Equatable {
     let kind: String
     /// 0 à 100 ; absent si l'appareil ne donne pas sa batterie à macOS.
     let level: Int?
+    /// Niveaux séparés d'écouteurs sans fil ; vide pour les autres appareils.
+    var left: Int?
+    var right: Int?
+    var box: Int?
 
     static let lowLevel = 20
 
@@ -71,20 +67,31 @@ struct BluetoothDevice: Identifiable, Equatable {
                 guard let details = value as? [String: Any] else { return nil }
                 return BluetoothDevice(
                     id: details["device_address"] as? String ?? name, name: name,
-                    kind: details["device_minorType"] as? String ?? "", level: level(in: details))
+                    kind: details["device_minorType"] as? String ?? "", level: level(in: details),
+                    left: percent("Left", details), right: percent("Right", details), box: percent("Case", details))
             }
             .sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
     }
 
     /// Pour des écouteurs séparés, le moins chargé des deux ; le boîtier ne compte pas.
     private static func level(in details: [String: Any]) -> Int? {
-        func percent(_ key: String) -> Int? {
-            guard let text = details["device_batteryLevel" + key] as? String,
-                let value = Int(text.filter(\.isNumber)), (0...100).contains(value)
-            else { return nil }
-            return value
-        }
-        return percent("Main") ?? [percent("Left"), percent("Right")].compactMap { $0 }.min()
+        percent("Main", details)
+            ?? [percent("Left", details), percent("Right", details)].compactMap { $0 }.min()
+    }
+
+    private static func percent(_ key: String, _ details: [String: Any]) -> Int? {
+        guard let text = details["device_batteryLevel" + key] as? String,
+            let value = Int(text.filter(\.isNumber)), (0...100).contains(value)
+        else { return nil }
+        return value
+    }
+
+    /// « G 82 · D 79 · 45 », quand gauche, droite ou boîtier sont connus.
+    var partsText: String? {
+        let sides = [left.map { String(localized: "L \($0)") }, right.map { String(localized: "R \($0)") }]
+            .compactMap { $0 }
+        let parts = sides + [box.map { String(localized: "Case \($0)") }].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }
 
@@ -156,10 +163,8 @@ final class BluetoothManager {
         guard !isFirst, Defaults[.showBluetoothNotice],
             let new = current.first(where: { !known.contains($0.id) && !hidden.contains($0.id) })
         else { return }
-        BoringViewCoordinator.shared.announce(
-            NotchNotice(
-                icon: new.icon, title: new.name,
-                detail: new.level.map { "\($0) %" } ?? String(localized: "Connected")),
-            for: 3)
+        NoticeCenter.shared.line(
+            "bluetooth-" + new.id, icon: new.icon, title: new.name,
+            detail: new.level.map { .battery($0, isCharging: false) } ?? .text(String(localized: "Connected")))
     }
 }

@@ -13,6 +13,9 @@ import SwiftUI
 
 struct TabsPage: View {
     @Default(.tabBarStyle) private var tabBarStyle
+    @Default(.glassClarity) private var glassClarity
+    @Default(.glassTint) private var glassTint
+    @Default(.tabIconColor) private var tabIconColor
     @Default(.moduleOrder) private var order
     @Default(.timeTools) private var timeTools
     /// Redessine la page quand un onglet est affiché ou masqué.
@@ -21,6 +24,13 @@ struct TabsPage: View {
 
     var body: some View {
         SettingsRow("Tab bar", selection: $tabBarStyle, label: \.label)
+        if tabBarStyle == .bottom {
+            percent("Transparency", detail: "Of the bar and of announcements under the notch", $glassClarity)
+            percent("Black", detail: "Darkens the glass", $glassTint)
+            SettingsRow(title: "Icon color") {
+                AccentDots(selection: tabIconColor) { if let color = $0 { tabIconColor = color } }
+            }
+        }
         SettingsSwitch(
             title: "Reopen on the last tab", detail: "Otherwise: music if it is playing, then a running timer, then calendar",
             isOn: $coordinator.openLastTabByDefault)
@@ -40,6 +50,15 @@ struct TabsPage: View {
             .overlay(alignment: .bottom) { SettingsStyle.line.frame(height: 1) }
         }
         .animation(.timingCurve(0.22, 0.8, 0.24, 1, duration: 0.3), value: modules)
+    }
+
+    private func percent(
+        _ title: LocalizedStringKey, detail: LocalizedStringKey, _ value: Binding<Double>
+    ) -> some View {
+        SettingsSlider(
+            title: title, detail: detail,
+            value: Binding(get: { CGFloat(value.wrappedValue) }, set: { value.wrappedValue = Double($0) }),
+            range: 0...1, step: 0.05, valueText: "\(Int((value.wrappedValue * 100).rounded())) %")
     }
 
     private func move(
@@ -118,7 +137,6 @@ struct ClosedPage: View {
     @Default(.closedLeftSlot) private var left
     @Default(.closedRightSlot) private var right
     @Default(.enableSneakPeek) private var enableSneakPeek
-    @Default(.sneakPeekStyles) private var sneakPeekStyle
     @Default(.waitInterval) private var waitInterval
     @Default(.hideNotchOption) private var hideNotchOption
     @Default(.notchHeightMode) private var notchHeightMode
@@ -130,6 +148,9 @@ struct ClosedPage: View {
     var body: some View {
         slot("On the left", $left)
         slot("On the right", $right)
+        SettingsToggle(
+            "Adapt to what is happening", detail: "A running timer, then waiting files, take these places",
+            key: .closedNotchAdapts)
         SettingsToggle("Animated face when nothing is shown", key: .showNotHumanFace)
 
         SettingsTitle("Music")
@@ -142,13 +163,6 @@ struct ClosedPage: View {
             }
         }
         SettingsSwitch(title: "Announce track changes", isOn: $enableSneakPeek)
-        SettingsRow(title: "Announcement style") {
-            SlidingSegment(
-                items: [SegmentOption(SneakPeekStyle.standard, "Under the notch"), SegmentOption(.inline, "On both sides")],
-                selection: sneakPeekStyle
-            ) { sneakPeekStyle = $0 }
-        }
-        .disabled(!enableSneakPeek)
 
         SettingsTitle("Size")
         heightRow("Height with a notch", mode: $notchHeightMode)

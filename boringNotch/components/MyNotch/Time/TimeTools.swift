@@ -107,6 +107,11 @@ struct Pomodoro: Equatable {
     /// 1 à 4 ; la longue pause suit le quatrième travail.
     private(set) var cycle = 1
     var countdown: Countdown
+    private var previous: (phase: Phase, cycle: Int)?
+
+    static func == (a: Self, b: Self) -> Bool {
+        a.phase == b.phase && a.cycle == b.cycle && a.countdown == b.countdown
+    }
 
     init(_ lengths: Lengths) { countdown = Countdown(lengths.seconds(.work)) }
 
@@ -118,6 +123,7 @@ struct Pomodoro: Equatable {
     /// Phase suivante ; elle démarre seule si la précédente tournait.
     mutating func advance(_ lengths: Lengths, at now: Date) {
         let wasRunning = countdown.isRunning
+        previous = (phase, cycle)
         switch phase {
         case .work: phase = cycle == Self.cycles ? .longBreak : .shortBreak
         case .shortBreak:
@@ -129,6 +135,14 @@ struct Pomodoro: Equatable {
         }
         countdown = Countdown(lengths.seconds(phase))
         if wasRunning { countdown.start(at: now) }
+    }
+
+    /// Revient à la phase précédente, pour cette durée.
+    mutating func extend(by seconds: TimeInterval, at now: Date) {
+        guard let previous else { return }
+        (phase, cycle) = previous
+        countdown = Countdown(seconds)
+        countdown.start(at: now)
     }
 }
 
@@ -178,19 +192,6 @@ enum TimeTools: String, CaseIterable, Identifiable, Defaults.Serializable {
     }
 }
 
-enum TimerLayout: String, CaseIterable, Identifiable, Defaults.Serializable {
-    case digits, ring
-
-    var id: String { rawValue }
-
-    var label: LocalizedStringKey {
-        switch self {
-        case .digits: return "Digits"
-        case .ring: return "Ring"
-        }
-    }
-}
-
 enum TimerSound: String, CaseIterable, Identifiable, Defaults.Serializable {
     case none, glass, hero, ping, submarine
 
@@ -219,11 +220,9 @@ extension Defaults.Keys {
     static let showStopwatch = Key<Bool>("showStopwatch", default: true)
     static let timeTools = Key<TimeTools>("timeTools", default: .withPomodoro)
     static let currentTimeTool = Key<TimeTool>("currentTimeTool", default: .timer)
-    static let timerLayout = Key<TimerLayout>("timerLayout", default: .digits)
-    static let stopwatchLayout = Key<TimerLayout>("stopwatchLayout", default: .digits)
     static let timerPresets = Key<[Int]>("timerPresets", default: [5, 15, 25, 45])
     static let showTimerPresets = Key<Bool>("showTimerPresets", default: true)
-    static let showTimerEnd = Key<Bool>("showTimerEnd", default: false)
+    static let showTimerEnd = Key<Bool>("showTimerEnd", default: true)
     static let showLaps = Key<Bool>("showLaps", default: true)
     static let showHundredths = Key<Bool>("showHundredths", default: true)
     static let pomodoroWork = Key<Int>("pomodoroWork", default: Pomodoro.Lengths.classic.work)
@@ -320,6 +319,12 @@ final class NotchClock {
         schedule()
     }
 
+    /// Reprend la phase qui vient de finir pour quelques minutes de plus.
+    func extendPomodoro(minutes: Int) {
+        pomodoro.extend(by: TimeInterval(minutes * 60), at: Date())
+        schedule()
+    }
+
     func resetPomodoro() {
         pomodoro = Pomodoro(.chosen)
         schedule()
@@ -340,24 +345,25 @@ final class NotchClock {
 
     func check(at now: Date = Date()) {
         if countdown.isOver(at: now) {
+            let minutes = max(1, Int((countdown.total / 60).rounded()))
             countdown.reset()
-            announce(icon: "bell.fill", title: String(localized: "Timer"), detail: String(localized: "Finished"))
+            announce(.timer(minutes: minutes))
         }
         if pomodoro.countdown.isOver(at: now) {
             pomodoro.advance(.chosen, at: now)
-            let minutes = Int(pomodoro.countdown.total / 60)
+            // L'annonce propose « Démarrer » ; sans elle, la phase suivante part seule.
+            if Defaults[.showTimerNotice] { pomodoro.countdown.reset() }
             announce(
-                icon: pomodoro.phase == .work ? "brain.head.profile" : "cup.and.saucer.fill",
-                title: pomodoro.phase == .work ? String(localized: "Work") : String(localized: "Break"),
-                detail: String(localized: "\(minutes) min"))
+                .pomodoro(isBreak: pomodoro.phase != .work, minutes: Int(pomodoro.countdown.total / 60)))
         }
         schedule()
     }
 
-    private func announce(icon: String, title: String, detail: String) {
+    private func announce(_ end: NotchNotice.TimerEnd) {
         Defaults[.timerSound].play()
         guard Defaults[.showTimerNotice] else { return }
-        BoringViewCoordinator.shared.announce(NotchNotice(icon: icon, title: title, detail: detail), for: 6)
+        NoticeCenter.shared.announce(
+            NotchNotice(subject: "timer", content: .timerEnd(end), priority: .timer, duration: 20))
     }
 }
 

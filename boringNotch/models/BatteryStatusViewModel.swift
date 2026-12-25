@@ -11,7 +11,6 @@ class BatteryStatusViewModel: ObservableObject {
     private var powerSourceChangedCallback: IOPowerSourceCallbackType?
     private var runLoopSource: Unmanaged<CFRunLoopSource>?
 
-    @ObservedObject var coordinator = BoringViewCoordinator.shared
 
     @Published private(set) var levelBattery: Float = 0.0
     @Published private(set) var maxCapacity: Float = 0.0
@@ -57,18 +56,18 @@ class BatteryStatusViewModel: ObservableObject {
             withAnimation {
                 self.isPluggedIn = isPluggedIn
                 self.statusText = isPluggedIn ? "Plugged In" : "Unplugged"
-                self.notifyImportanChangeStatus()
+                self.announcePower()
             }
 
         case .batteryLevelChanged(let level):
             print("🔋 Battery level: \(Int(level))%")
+            announceLowLevel(from: levelBattery, to: level)
             withAnimation {
                 self.levelBattery = level
             }
 
         case .lowPowerModeChanged(let isEnabled):
             print("⚡ Low power mode: \(isEnabled ? "Enabled" : "Disabled")")
-            self.notifyImportanChangeStatus()
             withAnimation {
                 self.isInLowPowerMode = isEnabled
                 self.statusText = "Low Power: \(self.isInLowPowerMode ? "On" : "Off")"
@@ -78,7 +77,6 @@ class BatteryStatusViewModel: ObservableObject {
             print("🔌 Charging: \(isCharging ? "Yes" : "No")")
             print("maxCapacity: \(self.maxCapacity)")
             print("levelBattery: \(self.levelBattery)")
-            self.notifyImportanChangeStatus()
             withAnimation {
                 self.isCharging = isCharging
                 self.statusText =
@@ -118,13 +116,33 @@ class BatteryStatusViewModel: ObservableObject {
         }
     }
 
-    /// Notifies important changes in the battery status with an optional delay
-    /// - Parameter delay: The delay before notifying the change, default is 0.0
-    private func notifyImportanChangeStatus(delay: Double = 0.0) {
-        Task {
-            try? await Task.sleep(for: .seconds(delay))
-            self.coordinator.toggleExpandingView(status: true, type: .battery)
+    private func announcePower() {
+        guard Defaults[.showPowerStatusNotifications] else { return }
+        let isPluggedIn = isPluggedIn, level = Int(levelBattery)
+        Task { @MainActor in
+            NoticeCenter.shared.line(
+                "battery", icon: isPluggedIn ? "bolt.fill" : "battery.75percent",
+                tint: isPluggedIn ? NotchTheme.positive : nil,
+                title: isPluggedIn ? String(localized: "Charging") : String(localized: "On battery"),
+                detail: .battery(level, isCharging: isPluggedIn))
         }
+    }
+
+    /// Une fois à 20 %, une fois à 10 %.
+    private func announceLowLevel(from old: Float, to new: Float) {
+        guard Defaults[.showLowBatteryNotice], !isPluggedIn,
+            Self.crossesLowLevel(from: old, to: new)
+        else { return }
+        Task { @MainActor in
+            NoticeCenter.shared.line(
+                "battery", icon: "battery.25percent", tint: NotchTheme.negative,
+                title: String(localized: "Low battery"), detail: .battery(Int(new), isCharging: false),
+                priority: .lowBattery, for: 6)
+        }
+    }
+
+    static func crossesLowLevel(from old: Float, to new: Float) -> Bool {
+        [20, 10].contains { old > $0 && new <= $0 }
     }
 
     deinit {

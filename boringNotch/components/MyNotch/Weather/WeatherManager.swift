@@ -30,38 +30,30 @@ enum WeatherUnit: String, CaseIterable, Identifiable, Defaults.Serializable {
     }
 }
 
-enum WeatherLayout: String, CaseIterable, Identifiable, Defaults.Serializable {
-    case hours, details, days
-
-    var id: String { rawValue }
-
-    var label: LocalizedStringKey {
-        switch self {
-        case .hours: return "By hour"
-        case .details: return "Details"
-        case .days: return "By day"
-        }
-    }
-}
-
 extension Defaults.Keys {
     static let showWeather = Key<Bool>("showWeather", default: true)
     static let weatherPlace = Key<WeatherPlace?>("weatherPlace", default: nil)
     static let weatherFollowsLocation = Key<Bool>("weatherFollowsLocation", default: false)
     static let weatherUnit = Key<WeatherUnit>("weatherUnit", default: .celsius)
-    static let weatherLayout = Key<WeatherLayout>("weatherLayout", default: .hours)
+    /// Ciel animé derrière l'onglet ; sinon ses couleurs seules.
+    static let livingSky = Key<Bool>("livingSky", default: true)
     static let showMinMax = Key<Bool>("showMinMax", default: true)
-    static let showFeelsLike = Key<Bool>("showFeelsLike", default: false)
+    static let showFeelsLike = Key<Bool>("showFeelsLike", default: true)
     static let showRain = Key<Bool>("showRain", default: false)
     static let showWind = Key<Bool>("showWind", default: false)
-    static let showWeatherPlace = Key<Bool>("showWeatherPlace", default: false)
+    static let showWeatherPlace = Key<Bool>("showWeatherPlace", default: true)
 }
 
 // MARK: - Données
 
 struct WeatherReport: Equatable {
     struct Hour: Equatable { let date: Date, temperature: Double, sky: Sky, rain: Int }
-    struct Day: Equatable { let date: Date, low: Double, high: Double, sky: Sky }
+    struct Day: Equatable {
+        let date: Date, low: Double, high: Double, sky: Sky
+        var sunrise: Date?, sunset: Date?
+    }
+    /// Pluie attendue, par quart d'heure.
+    struct Quarter: Equatable { let date: Date, rain: Double }
 
     /// Code météo de l'OMM.
     struct Sky: Equatable {
@@ -102,14 +94,41 @@ struct WeatherReport: Equatable {
     let sky: Sky
     let hours: [Hour]
     let days: [Day]
-
-    /// Les prochaines heures, de deux en deux.
-    func nextHours(_ count: Int, after now: Date = Date()) -> [Hour] {
-        let upcoming = hours.filter { $0.date > now }
-        return stride(from: 0, to: upcoming.count, by: 2).prefix(count).map { upcoming[$0] }
-    }
+    var quarters: [Quarter] = []
 
     var today: Day? { days.first }
+
+    /// Température entre deux heures connues.
+    func temperature(at date: Date) -> Double {
+        interpolate(date) { $0.temperature } ?? temperature
+    }
+
+    /// Risque de pluie entre deux heures, de 0 à 100.
+    func rainRisk(at date: Date) -> Double { interpolate(date) { Double($0.rain) } ?? 0 }
+
+    func hour(at date: Date) -> Hour? { hours.last { $0.date <= date } ?? hours.first }
+
+    /// Le ciel de maintenant vient de la mesure, les suivants des prévisions.
+    func sky(at date: Date) -> Sky { date.timeIntervalSince(self.date) < 1800 ? sky : hour(at: date)?.sky ?? sky }
+
+    private func interpolate(_ date: Date, _ value: (Hour) -> Double) -> Double? {
+        guard let next = hours.firstIndex(where: { $0.date > date }) else { return hours.last.map(value) }
+        guard next > 0 else { return hours.first.map(value) }
+        let a = hours[next - 1], b = hours[next]
+        let t = date.timeIntervalSince(a.date) / b.date.timeIntervalSince(a.date)
+        return value(a) + (value(b) - value(a)) * t
+    }
+
+    static let wetQuarter = 0.1
+
+    /// Minutes avant la pluie si elle arrive dans l'heure ; nil s'il pleut déjà.
+    func rainStarts(after now: Date) -> Int? {
+        guard let current = quarters.last(where: { $0.date <= now }), current.rain < Self.wetQuarter,
+            let wet = quarters.first(where: { $0.date > now && $0.rain >= Self.wetQuarter })
+        else { return nil }
+        let minutes = wet.date.timeIntervalSince(now) / 60
+        return minutes <= 60 ? max(5, Int((minutes / 5).rounded()) * 5) : nil
+    }
 
     /// Risque de pluie de l'heure en cours.
     func rain(at now: Date = Date()) -> Int? { hours.last { $0.date <= now }?.rain ?? hours.first?.rain }
@@ -128,8 +147,10 @@ private struct ForecastResponse: Decodable {
     struct Daily: Decodable {
         let time: [TimeInterval], weather_code: [Int?]
         let temperature_2m_max: [Double?], temperature_2m_min: [Double?]
+        let sunrise: [TimeInterval?]?, sunset: [TimeInterval?]?
     }
-    let current: Current, hourly: Hourly, daily: Daily
+    struct Quarterly: Decodable { let time: [TimeInterval], precipitation: [Double?] }
+    let current: Current, hourly: Hourly, daily: Daily, minutely_15: Quarterly?
 }
 
 extension WeatherReport {
@@ -159,18 +180,27 @@ extension WeatherReport {
             else { return nil }
             return Day(
                 date: Date(timeIntervalSince1970: daily.time[index]), low: low, high: high,
-                sky: Sky(code: code, isDay: true))
+                sky: Sky(code: code, isDay: true),
+                sunrise: value(daily.sunrise ?? [], index).map(Date.init(timeIntervalSince1970:)),
+                sunset: value(daily.sunset ?? [], index).map(Date.init(timeIntervalSince1970:)))
+        }
+        let quarterly = response.minutely_15
+        quarters = (quarterly?.time ?? []).enumerated().map { index, time in
+            Quarter(
+                date: Date(timeIntervalSince1970: time), rain: value(quarterly?.precipitation ?? [], index) ?? 0)
         }
     }
 
     /// Exemple montré dans l'aperçu des réglages tant qu'aucun lieu n'est choisi.
     static var sample: WeatherReport {
         let now = Date(), codes = [2, 1, 3, 61, 0, 2]
-        let hours: [Hour] = (0..<12).map { index in
+        let hours: [Hour] = (0..<30).map { index in
             let date = now.addingTimeInterval(TimeInterval(index * 3600))
+            let hour = Calendar.current.component(.hour, from: date)
             return Hour(
-                date: date, temperature: Double(11 - index / 2),
-                sky: Sky(code: codes[index / 2], isDay: true), rain: 20)
+                date: date, temperature: 9 - 4 * cos(Double(hour - 3) / 24 * 2 * .pi),
+                sky: Sky(code: (9...14).contains(index) ? 61 : 2, isDay: (8..<18).contains(hour)),
+                rain: (9...14).contains(index) ? 70 : 10)
         }
         let days: [Day] = codes.indices.map { index in
             let date = now.addingTimeInterval(TimeInterval(index * 86_400))
@@ -196,6 +226,8 @@ final class WeatherManager {
     private(set) var report: WeatherReport?
     private(set) var problem: Problem?
     private(set) var isLoading = false
+    /// Minutes avant la pluie, tenues à jour pour l'encoche fermée.
+    private(set) var rainMinutes: Int?
 
     private static let refreshInterval: TimeInterval = 20 * 60
     /// Au-delà, une vieille météo induirait en erreur : on ne l'affiche plus.
@@ -223,9 +255,19 @@ final class WeatherManager {
         loop = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refreshIfNeeded()
-                try? await Task.sleep(for: .seconds(300))
+                self?.updateRain()
+                try? await Task.sleep(for: .seconds(60))
             }
         }
+    }
+
+    #if DEBUG
+    func useSample() { report = .sample }
+    #endif
+
+    private func updateRain() {
+        let minutes = report?.rainStarts(after: Date())
+        if minutes != rainMinutes { rainMinutes = minutes }
     }
 
     func refreshIfNeeded() async {
@@ -253,6 +295,7 @@ final class WeatherManager {
                 return await refresh()
             }
             report = loaded
+            updateRain()
             loadedAt = Date()
             problem = nil
         } catch {
@@ -340,7 +383,8 @@ final class WeatherManager {
                 "latitude": String(place.latitude), "longitude": String(place.longitude),
                 "current": "temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day",
                 "hourly": "temperature_2m,weather_code,precipitation_probability,is_day",
-                "daily": "weather_code,temperature_2m_max,temperature_2m_min",
+                "daily": "weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset",
+                "minutely_15": "precipitation", "forecast_minutely_15": "8",
                 "timezone": "auto", "timeformat": "unixtime", "forecast_days": "6",
             ])
     }

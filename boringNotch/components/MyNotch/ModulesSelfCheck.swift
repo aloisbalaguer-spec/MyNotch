@@ -82,6 +82,106 @@ extension NotchSelfCheck {
         expect(place.latitude == 48.86 && place.longitude == 2.35, "position arrondie avant l'envoi")
     }
 
+    static func checkLayouts() {
+        func closed(
+            music: Bool = false, timer: Bool = false, shelf: Int = 0, rain: Int? = nil,
+            left: ClosedSlot = .artwork, right: ClosedSlot = .visualizer
+        ) -> ClosedNotchLayout {
+            ClosedNotchLayout(
+                left: left, right: right, isMusicVisible: music, isTimerVisible: timer, isWeatherVisible: true,
+                shelfCount: shelf, rainMinutes: rain, height: 38)
+        }
+        expect(closed().isEmpty, "encoche fermée : rien à montrer")
+        expect(closed(timer: true).isTimerSplit, "minuteur seul : anneau d'un côté, temps de l'autre")
+        expect(closed(music: true, timer: true).slots.left == .artwork, "minuteur et musique : pochette à gauche")
+        expect(closed(shelf: 2).slots.left == .shelf, "fichiers en attente montrés")
+        expect(closed(music: true, shelf: 2).slots.left == .artwork, "la musique passe avant l'étagère")
+        expect(
+            closed(rain: 15, left: .weather, right: .none).sideWidth > closed(left: .weather, right: .none).sideWidth,
+            "place pour « Dans 15 min »")
+
+        for count in 1...NotchApp.maximum {
+            let places = HiveLayout.places(count, pointer: CGPoint(x: 312, y: 80))
+            let isInside = places.allSatisfy { (20...604).contains($0.center.x) && (18...134).contains($0.center.y) }
+            if places.count != count || !isInside { expect(false, "ruche de \(count) apps") }
+        }
+        expect(HiveLayout.index(at: CGPoint(x: 312, y: 80), count: 1) == 0, "ruche : app sous la souris")
+        expect(HiveLayout.index(at: CGPoint(x: 20, y: 80), count: 1) == nil, "ruche : rien loin des icônes")
+        for count in 1...ConstellationLayout.maximum {
+            let places = ConstellationLayout.places(count)
+            if places.count != count || places.contains(where: { !(28...140).contains($0.y) }) {
+                expect(false, "constellation de \(count)")
+            }
+        }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.firstWeekday = 2
+        let month = calendar.date(from: DateComponents(year: 2026, month: 2, day: 10)) ?? .now
+        let days = MonthGrid.days(of: month, calendar: calendar)
+        expect(days.count == 35 && days.prefix(6).allSatisfy { $0 == nil } && days[6] != nil, "mois : 1er février 2026 un dimanche")
+        expect(
+            LyricsTiming.index(at: 0, in: [5, 9]) == -1 && LyricsTiming.index(at: 9, in: [5, 9]) == 1,
+            "paroles : ligne en cours")
+    }
+
+    static func checkNotices() {
+        func notice(_ subject: String, _ priority: NotchNotice.Priority) -> NotchNotice {
+            NotchNotice(subject: subject, content: .track, priority: priority, duration: 1)
+        }
+        var queue = NoticeQueue()
+        _ = queue.add(notice("morceau", .track))
+        _ = queue.add(notice("minuteur", .timer))
+        _ = queue.add(notice("pluie", .rain))
+        _ = queue.add(notice("rendez-vous", .event))
+        var order: [String] = []
+        while let current = queue.current {
+            order.append(current.subject)
+            queue.next()
+        }
+        expect(order == ["minuteur", "rendez-vous", "pluie", "morceau"], "annonces : la plus urgente d'abord")
+        _ = queue.add(notice("a", .device))
+        expect(queue.add(notice("a", .device)) && queue.waiting.isEmpty, "annonces : même sujet remplacé")
+
+        expect(
+            BatteryStatusViewModel.crossesLowLevel(from: 21, to: 20)
+                && !BatteryStatusViewModel.crossesLowLevel(from: 20, to: 19), "batterie faible annoncée une fois")
+
+        var pomodoro = Pomodoro(.classic)
+        pomodoro.countdown.start(at: .now)
+        pomodoro.advance(.classic, at: .now)
+        pomodoro.extend(by: 300, at: .now)
+        expect(
+            pomodoro.phase == .work && pomodoro.cycle == 1 && pomodoro.countdown.total == 300,
+            "Pomodoro prolongé : retour au travail")
+
+        let now = Date(timeIntervalSince1970: 100_000)
+        let calendar = CalendarModel(id: "c", account: "", title: "", color: .red, isSubscribed: false, isReminder: false)
+        func event(_ minutes: Double, place: String? = nil, notes: String? = nil) -> EventModel {
+            let start = now.addingTimeInterval(minutes * 60)
+            return EventModel(
+                id: "\(minutes)", start: start, end: start.addingTimeInterval(3600), title: "", location: place,
+                notes: notes, url: nil, isAllDay: false, type: .event(.accepted), calendar: calendar,
+                participants: [], timeZone: nil, hasRecurrenceRules: false, priority: nil)
+        }
+        let announcer = EventAnnouncer()
+        expect(
+            announcer.isDue(event(9), lead: 600, at: now) && !announcer.isDue(event(11), lead: 600, at: now)
+                && !announcer.isDue(event(-1), lead: 600, at: now), "rendez-vous : annoncé dans les 10 minutes")
+        expect(
+            event(1, notes: "Lien : https://us02web.zoom.us/j/123").meetingURL != nil
+                && event(1, notes: "https://zoom.us.exemple.com/j/1").meetingURL == nil,
+            "visio reconnue, faux domaine refusé")
+        expect(event(1, place: "10 rue de Paris").directionsURL?.scheme == "maps", "itinéraire vers le lieu")
+
+        func rain(_ values: [Double]) -> Int? {
+            var report = WeatherReport.sample
+            report.quarters = values.enumerated().map {
+                .init(date: now.addingTimeInterval(Double($0) * 900), rain: $1)
+            }
+            return report.rainStarts(after: now)
+        }
+        expect(rain([0, 0.4]) == 15 && rain([0.5, 0.5]) == nil && rain([0, 0, 0, 0, 0, 1]) == nil, "pluie dans l'heure")
+    }
+
     /// Vrais services, puis remise des réglages comme avant.
     static func checkServices() async {
         let store = UserDefaults.standard
@@ -95,7 +195,7 @@ extension NotchSelfCheck {
         let cities = (try? await weather.search("Paris")) ?? []
         expect(cities.first?.name.hasPrefix("Paris") == true, "recherche d'une ville")
         if let city = cities.first { await weather.choose(city) }
-        expect(weather.report?.nextHours(4).count == 4 && weather.report?.days.count == 6, "vraie météo reçue")
+        expect((weather.report?.hours.count ?? 0) > 24 && weather.report?.quarters.isEmpty == false && weather.report?.days.count == 6, "vraie météo reçue")
         // Deux villes choisies coup sur coup : la dernière gagne.
         let other = WeatherManager.rounded(name: "Lyon", 45.75, 4.85)
         let first = Task { await weather.choose(cities.first ?? other) }
@@ -132,14 +232,14 @@ extension NotchSelfCheck {
         let bluetooth = BluetoothManager.shared
         bluetooth.update([BluetoothDevice.samples[1]])
         bluetooth.update(BluetoothDevice.samples)
-        expect(BoringViewCoordinator.shared.notice?.title == "AirPods Pro", "connexion annoncée")
+        expect(NoticeCenter.shared.current?.subject.contains("bluetooth") == true, "connexion annoncée")
 
         // Vraie alarme : fin avancée à maintenant.
         Defaults[.timerSound] = .none
         NotchClock.shared.startTimer(minutes: 1)
         NotchClock.shared.check(at: Date().addingTimeInterval(61))
         expect(!NotchClock.shared.countdown.isRunning, "minuteur terminé et remis à zéro")
-        expect(BoringViewCoordinator.shared.notice?.icon == "bell.fill", "fin du minuteur annoncée")
+        expect(NoticeCenter.shared.current?.priority == .timer, "fin du minuteur annoncée")
     }
 }
 #endif

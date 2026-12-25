@@ -17,7 +17,7 @@ let cornerRadiusInsets: (opened: (top: CGFloat, bottom: CGFloat), closed: (top: 
 
 enum NotchMetrics {
     /// Hauteur d'un panneau à l'échelle 1.
-    static let paneHeight: CGFloat = 142
+    static let paneHeight: CGFloat = 168
     /// Marges au-dessus (8) et au-dessous (16) du panneau.
     private static let paneMargins: CGFloat = 24
     private static let minimumHeaderHeight: CGFloat = 36
@@ -29,27 +29,27 @@ enum NotchMetrics {
     }
 
     /// Taille du panneau ouvert, évasements du haut compris.
-    static func openSize(panel: PanelSize, tabBar: TabBarStyle, closedHeight: CGFloat) -> CGSize {
+    static func openSize(panel: PanelSize, closedHeight: CGFloat) -> CGSize {
         CGSize(
             width: panel.width + 2 * cornerRadiusInsets.opened.top,
-            height: headerHeight(closedHeight: closedHeight) + tabBar.extraHeight
+            height: headerHeight(closedHeight: closedHeight)
                 + ((paneHeight + paneMargins) * panel.scale).rounded())
     }
 
     /// Le plus grand panneau possible : la fenêtre ne change jamais de taille.
     static let largestOpenSize = openSize(
-        panel: .large, tabBar: .bottom, closedHeight: maximumHeaderHeight)
+        panel: .large, closedHeight: maximumHeaderHeight)
 }
 
 @MainActor func openNotchSize(screenUUID: String? = nil) -> CGSize {
     NotchMetrics.openSize(
-        panel: Defaults[.panelSize], tabBar: Defaults[.tabBarStyle],
+        panel: Defaults[.panelSize],
         closedHeight: getClosedNotchSize(screenUUID: screenUUID).height)
 }
 
 let windowSize: CGSize = .init(
     width: NotchMetrics.largestOpenSize.width + 2 * shadowPadding,
-    height: max(NotchMetrics.largestOpenSize.height, NotchMetrics.maximumHeaderHeight + Welcome.maximumHeight)
+    height: max(NotchMetrics.largestOpenSize.height + TabBarStyle.bottom.detachedHeight, NotchMetrics.maximumHeaderHeight + Welcome.maximumHeight)
         + shadowPadding)
 
 enum MusicPlayerImageSizes {

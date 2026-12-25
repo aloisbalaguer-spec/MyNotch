@@ -2,7 +2,7 @@
 //  TimePanes.swift
 //  MyNotch
 //
-//  L'onglet Temps, l'onglet Chrono séparé et le temps dans l'encoche fermée.
+//  L'onglet Temps en très grands chiffres, le chrono séparé et le temps dans l'encoche fermée.
 //
 
 import Defaults
@@ -15,95 +15,121 @@ struct TimersPane: View {
     private var tool: TimeTool { timeTools.tools.contains(chosen) ? chosen : .timer }
 
     var body: some View {
-        TimePaneLayout {
-            switch tool {
-            case .timer: TimerFace()
-            case .stopwatch: StopwatchFace()
-            case .pomodoro: PomodoroFace()
-            }
-        } controls: {
+        TimePaneLayout(tool: tool) {
             if timeTools.tools.count > 1 {
                 SlidingSegment(
                     items: timeTools.tools.map { SegmentOption($0, $0.label) }, selection: tool
                 ) { chosen = $0 }
-            }
-            switch tool {
-            case .timer: TimerControls()
-            case .stopwatch: StopwatchControls()
-            case .pomodoro: PomodoroControls()
+            } else {
+                Text(tool.label).font(.system(size: 14, weight: .semibold))
             }
         }
     }
 }
 
 struct StopwatchPane: View {
-    var body: some View { TimePaneLayout { StopwatchFace() } controls: { StopwatchControls() } }
-}
-
-private struct TimePaneLayout<Face: View, Controls: View>: View {
-    @ViewBuilder let face: () -> Face
-    @ViewBuilder let controls: () -> Controls
-    @Environment(\.notchScale) private var scale
-
     var body: some View {
-        HStack {
-            face()
-            Spacer(minLength: 12)
-            VStack(alignment: .trailing, spacing: 11 * scale) { controls() }
+        TimePaneLayout(tool: .stopwatch) {
+            Text(TimeTool.stopwatch.label).font(.system(size: 14, weight: .semibold))
         }
-        .frame(maxHeight: .infinity)
     }
 }
 
-// MARK: - Cadrans
+/// En haut le choix et les détails, au milieu le temps et les commandes, en bas l'avancement.
+private struct TimePaneLayout<Leading: View>: View {
+    let tool: TimeTool
+    @ViewBuilder let leading: () -> Leading
+    private let clock = NotchClock.shared
+    @Environment(\.notchScale) private var scale
 
-private struct ClockFace: View {
-    let layout: TimerLayout
-    let fraction: Double
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                leading()
+                Spacer(minLength: 8)
+                details
+            }
+            .frame(height: 33 * scale)
+            Spacer(minLength: 0)
+            HStack(alignment: .center, spacing: 14) {
+                face
+                Spacer(minLength: 8)
+                controls
+            }
+            Spacer(minLength: 0)
+            progress
+        }
+        .padding(.bottom, 2)
+    }
+
+    @ViewBuilder
+    private var details: some View {
+        switch tool {
+        case .timer: TimerPresets()
+        case .stopwatch: LapsLine()
+        case .pomodoro: PomodoroCycle()
+        }
+    }
+
+    @ViewBuilder
+    private var face: some View {
+        switch tool {
+        case .timer:
+            HStack(alignment: .firstTextBaseline, spacing: 14) {
+                CountdownDigits(countdown: clock.countdown)
+                TimerEndLabel()
+            }
+        case .stopwatch: StopwatchDigits()
+        case .pomodoro: CountdownDigits(countdown: clock.pomodoro.countdown)
+        }
+    }
+
+    @ViewBuilder
+    private var controls: some View {
+        switch tool {
+        case .timer: TimerControls()
+        case .stopwatch: StopwatchControls()
+        case .pomodoro: PomodoroControls()
+        }
+    }
+
+    @ViewBuilder
+    private var progress: some View {
+        switch tool {
+        case .timer: CountdownBar(countdown: clock.countdown)
+        case .pomodoro: CountdownBar(countdown: clock.pomodoro.countdown)
+        case .stopwatch:
+            TimelineView(.animation(minimumInterval: 0.1, paused: !clock.stopwatch.isRunning)) { _ in
+                let elapsed = clock.stopwatch.elapsed(at: Date())
+                TimeBar(fraction: elapsed.truncatingRemainder(dividingBy: 60) / 60)
+            }
+        }
+    }
+}
+
+// MARK: - Chiffres et avancement
+
+private struct BigDigits: View {
     let text: String
     var small: String?
     @Environment(\.notchScale) private var scale
-    @Environment(\.notchAccent) private var accent
 
     var body: some View {
-        switch layout {
-        case .digits:
-            HStack(alignment: .firstTextBaseline, spacing: 0) {
-                digits(54)
-                if let small {
-                    Text(verbatim: "," + small)
-                        .font(.system(size: 27 * scale, weight: .bold).monospacedDigit())
-                        .foregroundStyle(NotchTheme.secondary)
-                }
+        // Au-delà d'une heure, le temps est plus long : il se resserre sans pousser les commandes.
+        let size: CGFloat = text.count > 5 ? 62 : 82
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            Text(verbatim: text).font(.system(size: size * scale, weight: .bold).monospacedDigit())
+                .tracking(-0.045 * size * scale)
+            if let small {
+                Text(verbatim: "," + small)
+                    .font(.system(size: size * 0.44 * scale, weight: .bold).monospacedDigit())
+                    .foregroundStyle(NotchTheme.secondary)
+                    .padding(.leading, 4 * scale)
             }
-        case .ring:
-            ZStack {
-                NotchRing(fraction: fraction, color: accent, lineWidth: 9 * scale)
-                digits(text.count > 5 ? 20 : 27)
-            }
-            .frame(width: 124 * scale, height: 124 * scale)
         }
-    }
-
-    private func digits(_ size: CGFloat) -> some View {
-        Text(verbatim: text).font(.system(size: size * scale, weight: .bold).monospacedDigit()).fixedSize()
-    }
-}
-
-struct NotchRing: View {
-    let fraction: Double
-    let color: Color
-    let lineWidth: CGFloat
-
-    var body: some View {
-        ZStack {
-            Circle().stroke(NotchTheme.track, lineWidth: lineWidth)
-            Circle().trim(from: 0, to: min(max(fraction, 0), 1))
-                .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-        }
-        .padding(lineWidth / 2)
-        .accessibilityHidden(true)
+        .fixedSize()
+        .frame(height: 78 * scale)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -124,59 +150,101 @@ private struct CountdownTimeline<Content: View>: View {
     }
 }
 
-private struct TimerFace: View {
-    private let clock = NotchClock.shared
-    @Default(.timerLayout) private var layout
+private struct CountdownDigits: View {
+    let countdown: Countdown
 
     var body: some View {
-        CountdownTimeline(countdown: clock.countdown) { now in
-            ClockFace(
-                layout: layout, fraction: clock.countdown.fraction(at: now),
-                text: ClockText.remaining(clock.countdown.remaining(at: now)))
-        }
-    }
-}
-
-private struct PomodoroFace: View {
-    private let clock = NotchClock.shared
-    @Default(.timerLayout) private var layout
-
-    var body: some View {
-        let countdown = clock.pomodoro.countdown
         CountdownTimeline(countdown: countdown) { now in
-            ClockFace(
-                layout: layout, fraction: countdown.fraction(at: now),
-                text: ClockText.remaining(countdown.remaining(at: now)))
+            let remaining = countdown.remaining(at: now)
+            BigDigits(text: ClockText.remaining(remaining))
+                .modifier(LastSeconds(isOn: countdown.isRunning && remaining <= LastSeconds.count))
         }
     }
 }
 
-private struct StopwatchFace: View {
+/// Dernières secondes : couleur d'accent et battement doux.
+private struct LastSeconds: ViewModifier {
+    static let count: TimeInterval = 10
+    let isOn: Bool
+    @Environment(\.notchAccent) private var accent
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .foregroundStyle(isOn ? accent : NotchTheme.text)
+            .phaseAnimator([1, isOn && !reduceMotion ? 0.45 : 1]) { view, opacity in
+                view.opacity(opacity)
+            } animation: { _ in .easeInOut(duration: 0.5) }
+            .id(isOn)
+    }
+}
+
+private struct StopwatchDigits: View {
     private let clock = NotchClock.shared
-    @Default(.stopwatchLayout) private var layout
     @Default(.showHundredths) private var showHundredths
 
     var body: some View {
-        let isPrecise = showHundredths && layout == .digits
         TimelineView(
-            .animation(minimumInterval: isPrecise ? 1.0 / 30 : 0.2, paused: !clock.stopwatch.isRunning)
+            .animation(minimumInterval: showHundredths ? 1.0 / 30 : 0.2, paused: !clock.stopwatch.isRunning)
         ) { _ in
             let elapsed = clock.stopwatch.elapsed(at: Date())
-            ClockFace(
-                layout: layout, fraction: elapsed.truncatingRemainder(dividingBy: 60) / 60,
-                text: ClockText.elapsed(elapsed), small: isPrecise ? ClockText.hundredths(elapsed) : nil)
+            BigDigits(
+                text: ClockText.elapsed(elapsed), small: showHundredths ? ClockText.hundredths(elapsed) : nil)
         }
     }
 }
 
-// MARK: - Commandes
+private struct TimeBar: View {
+    let fraction: Double
+    @Environment(\.notchAccent) private var accent
 
-private struct TimerControls: View {
+    var body: some View {
+        GeometryReader { geo in
+            Capsule().fill(NotchTheme.track)
+                .overlay(alignment: .leading) {
+                    Capsule().fill(accent).frame(width: geo.size.width * min(max(fraction, 0), 1))
+                }
+                .clipShape(Capsule())
+        }
+        .frame(height: 5)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct CountdownBar: View {
+    let countdown: Countdown
+
+    var body: some View {
+        CountdownTimeline(countdown: countdown) { now in
+            TimeBar(fraction: countdown.fraction(at: now))
+                .animation(countdown.isRunning ? .linear(duration: 1) : .smooth, value: countdown.fraction(at: now))
+        }
+    }
+}
+
+struct NotchRing: View {
+    let fraction: Double
+    let color: Color
+    let lineWidth: CGFloat
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(NotchTheme.track, lineWidth: lineWidth)
+            Circle().trim(from: 0, to: min(max(fraction, 0), 1))
+                .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+        .padding(lineWidth / 2)
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Détails et commandes
+
+private struct TimerPresets: View {
     private let clock = NotchClock.shared
     @Default(.timerPresets) private var presets
     @Default(.showTimerPresets) private var showPresets
-    @Default(.showTimerEnd) private var showEnd
-    @Environment(\.notchScale) private var scale
 
     var body: some View {
         if showPresets {
@@ -186,65 +254,42 @@ private struct TimerControls: View {
                 }
             }
         }
-        HStack(spacing: 8) {
-            if showEnd {
-                TimelineView(.everyMinute) { _ in
-                    let end = Date().addingTimeInterval(clock.countdown.remaining(at: Date()))
-                    Text("Ends at \(end.formatted(date: .omitted, time: .shortened))")
-                        .font(.system(size: 12.5 * scale).monospacedDigit())
-                        .foregroundStyle(NotchTheme.secondary)
-                }
-            }
-            NotchIconButton(icon: "minus", label: "Remove a minute", diameter: 28, iconSize: 12) {
-                clock.adjustTimer(minutes: -1)
-            }
-            NotchIconButton(icon: "plus", label: "Add a minute", diameter: 28, iconSize: 12) {
-                clock.adjustTimer(minutes: 1)
-            }
-            if !clock.countdown.isRunning,
-                clock.countdown.remaining(at: Date()) < clock.countdown.total
-            {
-                NotchCapsuleButton(title: "Reset") { clock.resetTimer() }
-            }
-            NotchCapsuleButton(title: clock.countdown.isRunning ? "Pause" : "Start", isProminent: true) {
-                clock.toggleTimer()
+    }
+}
+
+private struct TimerEndLabel: View {
+    private let clock = NotchClock.shared
+    @Default(.showTimerEnd) private var showEnd
+    @Environment(\.notchScale) private var scale
+
+    var body: some View {
+        if showEnd {
+            TimelineView(.everyMinute) { _ in
+                let end = Date().addingTimeInterval(clock.countdown.remaining(at: Date()))
+                Text("Ends at \(end.formatted(date: .omitted, time: .shortened))")
+                    .font(.system(size: 13 * scale).monospacedDigit())
+                    .foregroundStyle(NotchTheme.secondary)
+                    .lineLimit(1)
             }
         }
     }
 }
 
-private struct StopwatchControls: View {
+private struct LapsLine: View {
     private let clock = NotchClock.shared
     @Default(.showLaps) private var showLaps
     @Environment(\.notchScale) private var scale
 
     var body: some View {
-        if showLaps {
-            VStack(alignment: .trailing, spacing: 1) {
-                let laps = Array(clock.stopwatch.laps.enumerated()).suffix(2)
-                if laps.isEmpty { Text("No laps") }
-                ForEach(laps, id: \.offset) { index, time in
-                    Text("Lap \(index + 1) · \(ClockText.elapsed(time)),\(ClockText.hundredths(time))")
-                }
-            }
-            .font(.system(size: 12.5 * scale).monospacedDigit())
-            .foregroundStyle(NotchTheme.secondary)
-            .frame(height: 34 * scale)
-        }
-        HStack(spacing: 8) {
-            if clock.stopwatch.isRunning {
-                if showLaps { NotchCapsuleButton(title: "Lap") { clock.lap() } }
-            } else if !clock.stopwatch.isZero {
-                NotchCapsuleButton(title: "Reset") { clock.resetStopwatch() }
-            }
-            NotchCapsuleButton(title: clock.stopwatch.isRunning ? "Pause" : "Start", isProminent: true) {
-                clock.toggleStopwatch()
-            }
+        if showLaps, let last = clock.stopwatch.laps.last {
+            Text("Lap \(clock.stopwatch.laps.count) · \(ClockText.elapsed(last)),\(ClockText.hundredths(last))")
+                .font(.system(size: 13 * scale).monospacedDigit())
+                .foregroundStyle(NotchTheme.secondary)
         }
     }
 }
 
-private struct PomodoroControls: View {
+private struct PomodoroCycle: View {
     private let clock = NotchClock.shared
     @Environment(\.notchAccent) private var accent
     @Environment(\.notchScale) private var scale
@@ -259,7 +304,7 @@ private struct PomodoroControls: View {
 
     var body: some View {
         let cycle = clock.pomodoro.cycle
-        HStack(spacing: 8) {
+        HStack(spacing: 9) {
             Text(phase).fontWeight(.semibold)
             Text("cycle \(cycle) of \(Pomodoro.cycles)").foregroundStyle(NotchTheme.secondary)
             HStack(spacing: 4) {
@@ -270,78 +315,155 @@ private struct PomodoroControls: View {
             .accessibilityHidden(true)
         }
         .font(.system(size: 13 * scale))
-        HStack(spacing: 8) {
-            if !clock.pomodoro.isUntouched && !clock.pomodoro.countdown.isRunning {
-                NotchCapsuleButton(title: "Reset") { clock.resetPomodoro() }
+    }
+}
+
+/// Grand bouton rond : lecture ou pause.
+private struct PlayButton: View {
+    let isRunning: Bool
+    let action: () -> Void
+    @Environment(\.notchScale) private var scale
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: isRunning ? "pause.fill" : "play.fill")
+                .font(.system(size: 21 * scale, weight: .bold))
+                .contentTransition(.symbolEffect(.replace))
+                .foregroundStyle(NotchTheme.onAccent)
+                .frame(width: 54 * scale, height: 54 * scale)
+                .background(Circle().fill(.white))
+                .contentShape(Circle())
+        }
+        .buttonStyle(NotchPressStyle())
+        .accessibilityLabel(Text(isRunning ? "Pause" : "Start"))
+    }
+}
+
+private struct RoundButton<Label: View>: View {
+    let name: LocalizedStringKey
+    let action: () -> Void
+    @ViewBuilder let label: () -> Label
+    @State private var isHovering = false
+    @Environment(\.notchScale) private var scale
+
+    var body: some View {
+        Button(action: action) {
+            label()
+                .font(.system(size: 13 * scale, weight: .semibold))
+                .frame(width: 40 * scale, height: 40 * scale)
+                .background(Circle().fill(.white.opacity(isHovering ? 0.2 : 0.12)))
+                .contentShape(Circle())
+        }
+        .buttonStyle(NotchPressStyle())
+        .onHover { isHovering = $0 }
+        .accessibilityLabel(Text(name))
+        .help(Text(name))
+    }
+}
+
+private struct ResetButton: View {
+    let isEnabled: Bool
+    let action: () -> Void
+
+    var body: some View {
+        RoundButton(name: "Reset", action: action) { Image(systemName: "arrow.counterclockwise") }
+            .disabled(!isEnabled)
+            .opacity(isEnabled ? 1 : 0.4)
+    }
+}
+
+private struct TimerControls: View {
+    private let clock = NotchClock.shared
+
+    var body: some View {
+        let countdown = clock.countdown
+        HStack(spacing: 9) {
+            if !countdown.isRunning, countdown.remaining(at: .distantPast) < countdown.total {
+                ResetButton(isEnabled: true) { clock.resetTimer() }
             }
-            NotchCapsuleButton(title: "Skip") { clock.skipPhase() }
-            NotchCapsuleButton(
-                title: clock.pomodoro.countdown.isRunning ? "Pause" : "Start", isProminent: true
-            ) { clock.togglePomodoro() }
+            RoundButton(name: "Remove a minute") { clock.adjustTimer(minutes: -1) } label: { Text(verbatim: "−1") }
+            PlayButton(isRunning: countdown.isRunning) { clock.toggleTimer() }
+            RoundButton(name: "Add a minute") { clock.adjustTimer(minutes: 1) } label: { Text(verbatim: "+1") }
+        }
+    }
+}
+
+private struct StopwatchControls: View {
+    private let clock = NotchClock.shared
+    @Default(.showLaps) private var showLaps
+
+    var body: some View {
+        HStack(spacing: 9) {
+            ResetButton(isEnabled: !clock.stopwatch.isZero && !clock.stopwatch.isRunning) { clock.resetStopwatch() }
+            PlayButton(isRunning: clock.stopwatch.isRunning) { clock.toggleStopwatch() }
+            if showLaps {
+                RoundButton(name: "Lap") { clock.lap() } label: { Image(systemName: "flag.fill") }
+                    .disabled(!clock.stopwatch.isRunning)
+                    .opacity(clock.stopwatch.isRunning ? 1 : 0.4)
+            }
+        }
+    }
+}
+
+private struct PomodoroControls: View {
+    private let clock = NotchClock.shared
+
+    var body: some View {
+        HStack(spacing: 9) {
+            ResetButton(isEnabled: !clock.pomodoro.isUntouched) { clock.resetPomodoro() }
+            PlayButton(isRunning: clock.pomodoro.countdown.isRunning) { clock.togglePomodoro() }
+            RoundButton(name: "Skip") { clock.skipPhase() } label: { Image(systemName: "forward.end.fill") }
         }
     }
 }
 
 // MARK: - Encoche fermée
 
+/// Un petit anneau qui se vide, et le temps.
 struct TimerSlot: View {
+    enum Part { case ring, time, both }
+
+    static let width: CGFloat = 78
+    let part: Part
     private let clock = NotchClock.shared
     @Default(.moduleAccents) private var moduleAccents
     @Default(.notchAccent) private var notchAccent
 
     var body: some View {
-        HStack(spacing: 5) {
-            Image(systemName: (clock.runningTool ?? .timer).icon)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(NotchViews.timer.accent)
+        Group {
             switch clock.runningTool {
             case .stopwatch:
                 TimelineView(.periodic(from: clock.stopwatch.startedAt ?? .now, by: 1)) { _ in
-                    text(ClockText.elapsed(clock.stopwatch.elapsed(at: Date())))
+                    let elapsed = clock.stopwatch.elapsed(at: Date())
+                    content(
+                        fraction: elapsed.truncatingRemainder(dividingBy: 60) / 60, text: ClockText.elapsed(elapsed))
                 }
             case .pomodoro: countdown(clock.pomodoro.countdown)
             case .timer, nil: countdown(clock.countdown)
             }
         }
+        .environment(\.notchAccent, NotchViews.timer.accent)
     }
 
     private func countdown(_ countdown: Countdown) -> some View {
-        CountdownTimeline(countdown: countdown) { text(ClockText.remaining(countdown.remaining(at: $0))) }
-    }
-
-    private func text(_ value: String) -> some View {
-        Text(verbatim: value).font(.system(size: 12, weight: .semibold).monospacedDigit())
-            .lineLimit(1).minimumScaleFactor(0.7)
-    }
-}
-
-/// Annonce de part et d'autre de l'encoche.
-struct NotchNoticeView: View {
-    static let sideWidth: CGFloat = 150
-
-    let notice: NotchNotice
-    let notchWidth: CGFloat
-    let height: CGFloat
-    @Default(.notchAccent) private var notchAccent
-
-    var body: some View {
-        HStack(spacing: 0) {
-            HStack(spacing: 7) {
-                Image(systemName: notice.icon).foregroundStyle(notchAccent.color)
-                Text(verbatim: notice.title).lineLimit(1)
-            }
-            .padding(.leading, 6)
-            .frame(width: Self.sideWidth, alignment: .leading)
-            Color.clear.frame(width: notchWidth)
-            Text(verbatim: notice.detail)
-                .monospacedDigit()
-                .foregroundStyle(NotchTheme.positive)
-                .lineLimit(1)
-                .padding(.trailing, 6)
-                .frame(width: Self.sideWidth, alignment: .trailing)
+        CountdownTimeline(countdown: countdown) { now in
+            let remaining = countdown.remaining(at: now)
+            content(fraction: countdown.fraction(at: now), text: ClockText.remaining(remaining))
+                .modifier(LastSeconds(isOn: countdown.isRunning && remaining <= LastSeconds.count))
         }
-        .font(.system(size: 12.5, weight: .semibold))
-        .frame(height: height)
-        .accessibilityElement(children: .combine)
+    }
+
+    private func content(fraction: Double, text: String) -> some View {
+        HStack(spacing: 7) {
+            if part != .time {
+                NotchRing(fraction: fraction, color: NotchViews.timer.accent, lineWidth: 2.8)
+                    .frame(width: 19, height: 19)
+                    .animation(.linear(duration: 1), value: fraction)
+            }
+            if part != .ring {
+                Text(verbatim: text).font(.system(size: 13, weight: .semibold).monospacedDigit())
+                    .lineLimit(1).minimumScaleFactor(0.7)
+            }
+        }
     }
 }

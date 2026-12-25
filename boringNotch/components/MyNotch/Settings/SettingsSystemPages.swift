@@ -15,16 +15,24 @@ import SwiftUI
 
 struct AlertsPage: View {
     @Default(.hudReplacement) private var hudReplacement
-    @Default(.inlineHUD) private var inlineHUD
-    @Default(.enableGradient) private var enableGradient
     @Default(.optionKeyAction) private var optionKeyAction
-    @Default(.showOpenNotchHUD) private var showOpenNotchHUD
+    @Default(.showEventNotice) private var showEventNotice
+    @Default(.eventNoticeLead) private var eventNoticeLead
     @State private var isAccessibilityAuthorized = false
 
     var body: some View {
         SettingsToggle("Charger plugged or unplugged", key: .showPowerStatusNotifications)
+        SettingsToggle("Low battery", detail: "At 20 % then 10 %", key: .showLowBatteryNotice)
         SettingsToggle("Bluetooth device connected", key: .showBluetoothNotice)
         SettingsToggle("Timer finished", detail: "Timer and Pomodoro", key: .showTimerNotice)
+        SettingsToggle("Rain within the hour", key: .showRainNotice)
+        SettingsToggle("Upcoming event", detail: "With Join or Directions", key: .showEventNotice)
+        SettingsRow(title: "How long before") {
+            SlidingSegment(
+                items: [5, 10, 15, 30].map { SegmentOption($0, "\($0) min") }, selection: eventNoticeLead
+            ) { eventNoticeLead = $0 }
+        }
+        .disabled(!showEventNotice)
         SettingsRow(title: "Volume and brightness", detail: "Replaces the macOS display") {
             if isAccessibilityAuthorized {
                 Toggle("Volume and brightness", isOn: $hudReplacement).labelsHidden().toggleStyle(.switch)
@@ -36,25 +44,8 @@ struct AlertsPage: View {
         }
         Group {
             SettingsTitle("Appearance")
-            SettingsRow(title: "Closed notch") {
-                SlidingSegment(items: [SegmentOption(false, "Under the notch"), SegmentOption(true, "On both sides")], selection: inlineHUD) {
-                    inlineHUD = $0
-                    if $0 {
-                        Defaults[.systemEventIndicatorShadow] = false
-                        enableGradient = false
-                    }
-                }
-            }
             SettingsToggle("Percentage, closed notch", key: .showClosedNotchHUDPercentage)
             SettingsToggle("Show in the open notch", key: .showOpenNotchHUD)
-            SettingsToggle("Percentage, open notch", key: .showOpenNotchHUDPercentage)
-                .disabled(!showOpenNotchHUD)
-            SettingsRow(title: "Bar style") {
-                SlidingSegment(items: [SegmentOption(false, "Plain"), SegmentOption(true, "Gradient")], selection: enableGradient) {
-                    enableGradient = $0
-                }
-            }
-            SettingsToggle("Glow", key: .systemEventIndicatorShadow)
             SettingsToggle("Accent color", key: .systemEventIndicatorUseAccent)
             SettingsMenu(title: "With the Option key", selection: $optionKeyAction) {
                 ForEach(OptionKeyAction.allCases) { Text(LocalizedStringKey($0.rawValue)).tag($0) }

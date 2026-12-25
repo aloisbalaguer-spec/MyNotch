@@ -583,12 +583,14 @@ class MusicManager: ObservableObject {
     }
 
     private func updateSneakPeek() {
-        if isPlaying && Defaults[.enableSneakPeek] {
-            if Defaults[.sneakPeekStyles] == .standard {
-                coordinator.toggleSneakPeek(status: true, type: .music)
-            } else {
-                coordinator.toggleExpandingView(status: true, type: .music)
-            }
+        guard isPlaying, Defaults[.enableSneakPeek] else { return }
+        announceTrack()
+    }
+
+    func announceTrack() {
+        Task { @MainActor in
+            NoticeCenter.shared.announce(
+                NotchNotice(subject: "track", content: .track, priority: .track, duration: 3))
         }
     }
 

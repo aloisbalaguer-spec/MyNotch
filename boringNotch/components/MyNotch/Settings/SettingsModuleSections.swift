@@ -2,7 +2,7 @@
 //  SettingsModuleSections.swift
 //  MyNotch
 //
-//  Rubriques Temps, Chrono, Météo et Bluetooth de la page Contenu.
+//  Rubriques Temps, Chrono, Météo, Bluetooth et Applications de la page Contenu.
 //
 
 import Defaults
@@ -12,7 +12,6 @@ import SwiftUI
 
 struct TimersSection: View {
     @Default(.timeTools) private var tools
-    @Default(.timerLayout) private var layout
     @Default(.timerPresets) private var presets
     @Default(.pomodoroWork) private var work
     @Default(.pomodoroBreak) private var shortBreak
@@ -34,7 +33,6 @@ struct TimersSection: View {
 
     var body: some View {
         SettingsRow("Tools", selection: $tools, label: \.label)
-        SettingsRow("Layout", selection: $layout, label: \.label)
         SettingsRow(title: "Details shown") {
             ChipFlow {
                 SettingsToggleChip("Quick durations", key: .showTimerPresets)
@@ -93,10 +91,8 @@ struct TimersSection: View {
 }
 
 struct StopwatchSection: View {
-    @Default(.stopwatchLayout) private var layout
 
     var body: some View {
-        SettingsRow("Layout", selection: $layout, label: \.label)
         SettingsRow(title: "Details shown") {
             ChipFlow {
                 SettingsToggleChip("Laps", key: .showLaps)
@@ -110,12 +106,10 @@ struct StopwatchSection: View {
 
 struct WeatherSection: View {
     private let weather = WeatherManager.shared
-    @Default(.weatherLayout) private var layout
     @Default(.weatherUnit) private var unit
 
     var body: some View {
         WeatherPlaceRows()
-        SettingsRow("Layout", selection: $layout, label: \.label)
         SettingsRow(title: "Details shown") {
             ChipFlow {
                 SettingsToggleChip("Low / high", key: .showMinMax)
@@ -125,6 +119,7 @@ struct WeatherSection: View {
                 SettingsToggleChip("Place", key: .showWeatherPlace)
             }
         }
+        SettingsToggle("Living sky", detail: "Sun, clouds, rain and snow move while the tab is open", key: .livingSky)
         SettingsRow("Unit", selection: $unit, label: \.label)
         SettingsRow(title: "Weather data by Open-Meteo.com", detail: "Only an approximate position is sent, within about 1 km") {
             NotchCapsuleButton(title: "See") {
@@ -196,11 +191,9 @@ private struct WeatherPlaceRows: View {
 
 struct BluetoothSection: View {
     private let bluetooth = BluetoothManager.shared
-    @Default(.bluetoothLayout) private var layout
     @Default(.hiddenDevices) private var hidden
 
     var body: some View {
-        SettingsRow("Layout", selection: $layout, label: \.label)
         SettingsRow(title: "Details shown") {
             ChipFlow {
                 SettingsToggleChip("Percentage", key: .showDeviceLevel)
@@ -223,5 +216,62 @@ struct BluetoothSection: View {
             }
         }
         .task { await bluetooth.refresh() }
+    }
+}
+
+// MARK: - Applications
+
+struct AppsSection: View {
+    @Default(.shortcutApps) private var chosen
+    @State private var installed: [NotchApp]?
+    @State private var query = ""
+
+    private var results: [NotchApp] {
+        let all = installed ?? []
+        return query.isEmpty ? all : all.filter { $0.name.localizedStandardContains(query) }
+    }
+
+    var body: some View {
+        SettingsRow(title: "Apps shown", detail: "Click an app to add or remove it") {
+            Text("\(chosen.count) of \(NotchApp.maximum)")
+                .font(.system(size: 13).monospacedDigit()).foregroundStyle(NotchTheme.secondary)
+        }
+        SettingsRow(title: "Search") {
+            TextField("App name", text: $query)
+                .textFieldStyle(.plain).font(.system(size: 13))
+                .padding(.horizontal, 12).padding(.vertical, 7)
+                .background(Capsule().fill(NotchTheme.tile))
+                .frame(width: 240)
+        }
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 6)], spacing: 6) {
+            ForEach(results) { app in cell(app) }
+        }
+        .padding(.vertical, 12)
+        .overlay { if installed == nil { ProgressView().controlSize(.small) } }
+        .task { if installed == nil { installed = await Task.detached { NotchApp.installed() }.value } }
+    }
+
+    private func cell(_ app: NotchApp) -> some View {
+        let isOn = chosen.contains(app.id)
+        let isPossible = isOn || chosen.count < NotchApp.maximum
+        return Button {
+            chosen = isOn ? chosen.filter { $0 != app.id } : chosen + [app.id]
+        } label: {
+            VStack(spacing: 4) {
+                Image(nsImage: app.icon).resizable().frame(width: 40, height: 40)
+                Text(verbatim: app.name).font(.system(size: 11)).lineLimit(1)
+            }
+            .padding(6)
+            .frame(maxWidth: .infinity)
+            .background(RoundedRectangle(cornerRadius: 12).fill(isOn ? AnyShapeStyle(.tint.opacity(0.22)) : AnyShapeStyle(.clear)))
+            .overlay(alignment: .topTrailing) {
+                if isOn { Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint).padding(5) }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(NotchPressStyle())
+        .disabled(!isPossible)
+        .opacity(isPossible ? 1 : 0.4)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }

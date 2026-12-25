@@ -289,6 +289,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         WeatherManager.shared.start()
         BluetoothManager.shared.start()
+        EventAnnouncer.shared.start()
 
         NotificationCenter.default.addObserver(
             self,
@@ -361,17 +362,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         KeyboardShortcuts.onKeyDown(for: .toggleSneakPeek) { [weak self] in
-            guard let self = self else { return }
-            if Defaults[.sneakPeekStyles] == .inline {
-                let newStatus = !self.coordinator.expandingView.show
-                self.coordinator.toggleExpandingView(status: newStatus, type: .music)
-            } else {
-                self.coordinator.toggleSneakPeek(
-                    status: !self.coordinator.sneakPeek.show,
-                    type: .music,
-                    duration: 3.0
-                )
-            }
+            guard self != nil else { return }
+            MusicManager.shared.announceTrack()
         }
 
         KeyboardShortcuts.onKeyDown(for: .toggleNotchOpen) { [weak self] in

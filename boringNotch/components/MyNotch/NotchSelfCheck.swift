@@ -25,6 +25,8 @@ enum NotchSelfCheck {
             checkRules()
             checkTime()
             checkReports()
+            checkLayouts()
+            checkNotices()
             if runs("notch") { await checkNotch() }
             if runs("welcome") { await checkWelcome() }
             if runs("fluidity") { await checkFluidity() }
@@ -71,11 +73,11 @@ enum NotchSelfCheck {
 
         expect(
             NotchViews.normalized([.shelf, .shelf])
-                == [.shelf, .music, .calendar, .timer, .stopwatch, .weather, .bluetooth],
+                == [.shelf, .music, .calendar, .timer, .stopwatch, .weather, .bluetooth, .apps],
             "ordre complété et sans doublon")
         expect(
             NotchViews.available(order: [.shelf, .calendar], tools: .withPomodoro)
-                == [.shelf, .calendar, .music, .timer, .weather, .bluetooth],
+                == [.shelf, .calendar, .music, .timer, .weather, .bluetooth, .apps],
             "ordre choisi respecté, chrono dans l'onglet Temps")
         expect(
             NotchViews.available(order: [], tools: .separate).contains(.stopwatch), "chrono séparé si demandé")
@@ -87,9 +89,9 @@ enum NotchSelfCheck {
         expect(noPlay.left == [.previous] && noPlay.right == [.next], "lecture absente du choix : reste au centre")
         for panel in PanelSize.allCases {
             for bar in TabBarStyle.allCases {
-                let size = NotchMetrics.openSize(panel: panel, tabBar: bar, closedHeight: 38)
+                let size = NotchMetrics.openSize(panel: panel, closedHeight: 38)
                 expect(
-                    size.width <= windowSize.width && size.height <= windowSize.height,
+                    size.width <= windowSize.width && size.height + bar.detachedHeight <= windowSize.height,
                     "fenêtre assez grande \(panel.rawValue)/\(bar.rawValue)")
             }
         }
@@ -104,6 +106,10 @@ enum NotchSelfCheck {
         window.backgroundColor = .clear
         let host = NSHostingView(rootView: ContentView().environmentObject(vm))
         window.contentView = host
+        let back = NSWindow(
+            contentRect: window.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        back.contentView = NSHostingView(rootView: CheckWallpaper())
+        back.orderFrontRegardless()
         window.orderFrontRegardless()
 
         await pause(1.2)
@@ -160,10 +166,24 @@ enum NotchSelfCheck {
         // Étagère remplie : seulement si elle est vide, puis remise à vide.
         let shelf = ShelfStateViewModel.shared
         if shelf.isEmpty {
-            shelf.add((1...6).compactMap { URL(string: "https://example.com/\($0)") }
-                .map { ShelfItem(kind: .link(url: $0), isTemporary: false) })
-            await pause(0.6)
-            save(host, "etagere-remplie")
+            shelf.add(sampleFiles())
+            await pause(1.2)
+            photo([back, window], "etagere-remplie")
+            let actions = ShelfActions.shared
+            if let first = shelf.items.first {
+                for (product, name) in [(ShelfActions.Product.zip, "archive"), (.pdf, "PDF")] {
+                    let before = shelf.items.count
+                    await actions.make(product, from: [first])
+                    expect(shelf.items.count == before + 1 && actions.problem == nil, "étagère : \(name) créé")
+                }
+            }
+            vm.dropZoneTargeting = true
+            await pause(0.7)
+            photo([back, window], "destinations")
+            // Comme après un vrai dépôt : l'encoche reste ouverte.
+            vm.dropEvent = true
+            vm.dropZoneTargeting = false
+            await pause(0.5)
             shelf.items.forEach(shelf.remove)
             expect(shelf.isEmpty, "étagère remise à vide")
         }
@@ -172,29 +192,70 @@ enum NotchSelfCheck {
         await pause(1)
         sampleEvents()
         await pause(0.4)
-        save(host, "calendrier")
+        photo([back, window], "calendrier")
 
         let clock = NotchClock.shared
         clock.startTimer(minutes: 25)
         clock.toggleStopwatch()
         clock.lap()
         clock.togglePomodoro()
-        for module in [NotchViews.timer, .stopwatch, .weather, .bluetooth]
+        WeatherManager.shared.useSample()
+        BluetoothManager.shared.update(BluetoothDevice.samples)
+        for module in [NotchViews.music, .timer, .stopwatch, .weather, .bluetooth, .apps]
         where NotchViews.enabled.contains(module) {
             BoringViewCoordinator.shared.currentView = module
-            await pause(0.7)
-            save(host, module.rawValue)
+            if module == .music { sampleMusic() }
+            await pause(1)
+            photo([back, window], module.rawValue)
         }
+        BoringViewCoordinator.shared.currentView = .weather
+        await pause(0.8)
+        for (hours, name) in [(6.0, "6h"), (11, "11h"), (18, "18h")] {
+            WeatherScrub.shared.offset = hours
+            await pause(0.3)
+            photo([back, window], "weather-\(name)")
+        }
+        WeatherScrub.shared.offset = nil
+        MusicManager.shared.syncedLyrics = [
+            (0, "Première ligne chantée"), (80, "La ligne en cours, un peu plus longue"), (95, "Celle d'après"),
+            (120, "Et la suivante"),
+        ]
+        BoringViewCoordinator.shared.currentView = .music
+        sampleMusic()
+        await pause(1)
+        photo([back, window], "paroles")
+        for tool in TimeTool.allCases where Defaults[.timeTools].tools.contains(tool) {
+            Defaults[.currentTimeTool] = tool
+            BoringViewCoordinator.shared.currentView = .timer
+            await pause(0.8)
+            photo([back, window], "temps-\(tool.rawValue)")
+        }
+        NoticeCenter.shared.line(
+            "essai-ouvert", icon: "airpodspro", title: "AirPods Pro", detail: .battery(80, isCharging: false), for: 1)
+        await pause(0.7)
+        photo([back, window], "annonce-ouverte")
+        await pause(1)
 
         vm.close()
         await pause(1)
-        save(host, "referme")
-        BoringViewCoordinator.shared.announce(
-            NotchNotice(icon: "bell.fill", title: "Minuteur", detail: "Terminé"), for: 1)
+        photo([back, window], "referme")
+        let notices = NoticeCenter.shared
+        let samples: [(String, NotchNotice.Content)] = [
+            ("ligne", .line(icon: "airpodspro", tint: nil, title: "AirPods Pro", detail: .battery(80, isCharging: false))),
+            ("morceau", .track), ("minuteur", .timerEnd(.timer(minutes: 25))),
+            ("pause", .timerEnd(.pomodoro(isBreak: true, minutes: 5))),
+        ] + (CalendarManager.shared.events.first.map { [("rendez-vous", .event($0))] } ?? [])
+        for (name, content) in samples {
+            notices.announce(NotchNotice(subject: "essai", content: content, priority: .timer, duration: 1.1))
+            await pause(0.8)
+            photo([back, window], "annonce-\(name)")
+            await pause(0.8)
+            expect(notices.current?.subject != "essai", "annonce retirée : \(name)")
+        }
+        BoringViewCoordinator.shared.toggleSneakPeek(status: true, type: .volume, duration: 1, value: 0.6)
         await pause(0.7)
-        save(host, "annonce")
+        photo([back, window], "volume")
         await pause(1)
-        expect(BoringViewCoordinator.shared.notice == nil, "annonce retirée")
         vm.open(on: .calendar)
         await pause(0.8)
         if let pager = horizontalScroll(in: host) {
@@ -241,6 +302,46 @@ enum NotchSelfCheck {
         }
     }
 
+    /// Photo de nos propres fenêtres telles que macOS les compose : la seule façon de voir le vrai verre.
+    static func photo(_ windows: [NSWindow], _ name: String) {
+        typealias Shot = @convention(c) (CGRect, CFArray, UInt32) -> Unmanaged<CGImage>?
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImageFromArray") else {
+            return expect(false, "photo \(name)")
+        }
+        let ids = windows.reversed().map { UnsafeRawPointer(bitPattern: UInt($0.windowNumber)) }
+        guard let list = ids.withUnsafeBufferPointer({
+            CFArrayCreate(nil, UnsafeMutablePointer(mutating: $0.baseAddress), $0.count, nil)
+        }), let image = unsafeBitCast(symbol, to: Shot.self)(.null, list, 0)?.takeRetainedValue() else {
+            return expect(false, "photo \(name)")
+        }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "notch-\(ProcessInfo.processInfo.processIdentifier)-\(name).png")
+        do {
+            try NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: url)
+            print("image", url.path)
+        } catch {
+            expect(false, "photo \(name) : \(error.localizedDescription)")
+        }
+    }
+
+    /// Cinq images de couleur, écrites dans le dossier temporaire de l'app.
+    static func sampleFiles() -> [ShelfItem] {
+        let colors: [NSColor] = [.systemOrange, .systemTeal, .systemPink, .systemIndigo, .systemGreen]
+        return colors.enumerated().compactMap { index, color in
+            let size = CGSize(width: index % 2 == 0 ? 300 : 200, height: index % 2 == 0 ? 200 : 280)
+            let image = NSImage(size: size, flipped: false) { rect in
+                NSGradient(starting: color, ending: .black)?.draw(in: rect, angle: -60)
+                return true
+            }
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("Essai \(index + 1).png")
+            guard let tiff = image.tiffRepresentation,
+                let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]),
+                (try? png.write(to: url)) != nil, let bookmark = try? Bookmark(url: url)
+            else { return nil }
+            return ShelfItem(kind: .file(bookmark: bookmark.data), isTemporary: true)
+        }
+    }
+
     static func sampleMusic() {
         let music = MusicManager.shared
         music.songTitle = "Titre du morceau"
@@ -275,6 +376,21 @@ enum NotchSelfCheck {
             event("2", "Appel équipe", hours: 3, place: "Visio"),
             event("3", "Dîner", hours: 5, place: nil),
         ]
+    }
+}
+
+/// Un fond d'écran coloré : sans lui, on ne verrait pas ce que le verre laisse passer.
+private struct CheckWallpaper: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [.orange, .pink, .indigo, .teal], startPoint: .topLeading, endPoint: .bottomTrailing)
+            VStack(alignment: .leading, spacing: 9) {
+                ForEach(0..<16, id: \.self) { _ in
+                    Text(verbatim: "Du texte derrière la barre pour juger la transparence du verre, ligne après ligne.")
+                }
+            }
+            .font(.system(size: 15, weight: .medium))
+        }
     }
 }
 #endif

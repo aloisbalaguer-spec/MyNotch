@@ -4442,7 +4442,7 @@
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "En charge"
           }
         },
@@ -4500,7 +4500,8 @@
             "value" : "充电中"
           }
         }
-      }
+      },
+      "extractionState" : "manual"
     },
     "Charging on Hold: Desktop Mode" : {
       "localizations" : {
@@ -26834,6 +26835,733 @@
           }
         }
       }
+    },
+    "+5 min" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+5 min"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "A running timer, then waiting files, take these places" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un minuteur en marche, puis des fichiers en attente, prennent ces places"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Adapt to what is happening" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S’adapter à ce qui se passe"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Already open" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déjà ouverte"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "App name" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom de l’app"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Apps" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applications"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Apps shown" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps affichées"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "At 20 % then 10 %" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À 20 %, puis à 10 %"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Back to work" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retour au travail"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Black" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noir"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Brightness" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luminosité"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Case %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boîtier %lld"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "L %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "G %lld"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "R %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D %lld"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Click an app to add or remove it" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clique sur une app pour l’ajouter ou la retirer"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Click to open" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquer pour ouvrir"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Compress" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compresser"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Darkens the glass" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assombrit le verre"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Directions" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Itinéraire"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Drag a file, a link or text to the notch. It waits here without leaving its original place." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glisse un fichier, un lien ou du texte vers l’encoche. Il t’attend ici, sans quitter sa place d’origine."
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Extend" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prolonger"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "File not found" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fichier introuvable"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "How long before" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Combien de temps avant"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Icon color" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couleur des icônes"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "In %lld min" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans %lld min"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Join" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rejoindre"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Keep" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garder"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Living sky" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ciel vivant"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Low battery" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batterie faible"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Make a PDF" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En PDF"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Microphone" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Micro"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Next month" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mois suivant"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Previous month" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mois précédent"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "No app chosen\nChoose your apps in the MyNotch settings." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune application choisie\nChoisis tes apps dans les réglages de MyNotch."
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "No subject found in this image" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun sujet trouvé dans cette image"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Nothing on the shelf" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien sur l’étagère"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Of the bar and of announcements under the notch" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De la barre et des annonces sous l’encoche"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "On battery" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur batterie"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Only files can be used here" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seulement pour des fichiers"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Open in Calendar" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir dans Calendrier"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Open in Reminders" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir dans Rappels"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Open the file with this app" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir le fichier avec cette app"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Preview" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aperçu"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Rain within the hour" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pluie dans l’heure"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Remove background" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sans fond"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Remove from the shelf" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer de l’étagère"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Search" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Stop" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêter"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Sun, clouds, rain and snow move while the tab is open" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soleil, nuages, pluie et neige bougent quand l’onglet est ouvert"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "The day is yours." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La journée est à toi."
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "This Mac" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce Mac"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "This action failed" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette action a échoué"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "This app could not be opened" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette app n’a pas pu s’ouvrir"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "This app could not open the file" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette app n’a pas pu ouvrir le fichier"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "This could not be read" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire cet élément"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Time for a break" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Place à la pause"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Today" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aujourd’hui"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Tomorrow" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demain"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Transparency" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transparence"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Upcoming event" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendez-vous à venir"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "With Join or Directions" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avec Rejoindre ou Itinéraire"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "%lld of %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld sur %2$lld"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "%lld on the shelf" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld sur l’étagère"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "%lld participants" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld participants"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "and %lld more" : {
+      "localizations" : {
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "et %lld autre"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "et %lld autres"
+                }
+              }
+            }
+          }
+        }
+      },
+      "extractionState" : "manual"
     }
   },
   "version" : "1.0"
