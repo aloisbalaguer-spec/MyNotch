@@ -2,28 +2,55 @@
 //  SettingsMotion.swift
 //  MyNotch
 //
-//  Le mouvement des réglages : position des pages, en-tête qui se réduit, défilement amorti.
+//  Le mouvement des réglages : tuiles qui s'ouvrent, en-tête qui se réduit, défilement amorti.
 //
 
 import AppKit
 import Defaults
 import SwiftUI
 
-enum SettingsPage: String, CaseIterable, Identifiable {
-    case tabs, content, panel, closed, gestures, alerts, profiles, general
+/// Les pages, une par tuile de l'accueil.
+enum SettingsPage: Hashable, Identifiable {
+    case style, tabBar, closed, header, alerts, gestures, profiles, general
+    case module(NotchViews)
 
-    var id: String { rawValue }
+    static let modules: [NotchViews] = [.music, .weather, .timer, .calendar, .bluetooth, .shelf, .apps]
+    static let allCases: [SettingsPage] =
+        [.style] + modules.map(SettingsPage.module) + [.closed, .alerts, .tabBar, .header, .gestures, .profiles, .general]
+
+    /// Le chrono séparé se règle avec le minuteur.
+    static func page(for module: NotchViews) -> SettingsPage { .module(module == .stopwatch ? .timer : module) }
+
+    var id: String {
+        if case .module(let module) = self { return module.rawValue }
+        return String(describing: self)
+    }
 
     var label: LocalizedStringKey {
         switch self {
-        case .tabs: return "Tabs"
-        case .content: return "Content"
-        case .panel: return "Panel"
-        case .closed: return "Closed"
-        case .gestures: return "Gestures"
+        case .style: return "Style"
+        case .tabBar: return "Tab bar"
+        case .closed: return "Closed notch"
+        case .header: return "Battery and buttons"
         case .alerts: return "Alerts"
+        case .gestures: return "Gestures"
         case .profiles: return "Profiles"
         case .general: return "General"
+        case .module(let module): return module.label
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .style: return "paintbrush.fill"
+        case .tabBar: return "dock.rectangle"
+        case .closed: return "rectangle.topthird.inset.filled"
+        case .header: return "battery.75percent"
+        case .alerts: return "bell.fill"
+        case .gestures: return "hand.draw.fill"
+        case .profiles: return "person.fill"
+        case .general: return "gearshape.fill"
+        case .module(let module): return module.icon
         }
     }
 }
@@ -47,11 +74,10 @@ extension Defaults.Keys {
     static let settingsEdgeFade = Key<Bool>("settingsEdgeFade", default: true)
     static let settingsRowAppear = Key<Bool>("settingsRowAppear", default: true)
     static let settingsPreviewShrink = Key<Bool>("settingsPreviewShrink", default: true)
-    static let settingsSlideToSection = Key<Bool>("settingsSlideToSection", default: true)
     static let swipeBetweenSettings = Key<Bool>("swipeBetweenSettings", default: true)
 }
 
-/// Ce que l'en-tête lit pendant un défilement ; un objet par page, pour ne redessiner que lui.
+/// Ce que l'en-tête lit pendant un défilement : à part, pour ne redessiner que lui.
 @MainActor
 @Observable
 final class PageScroll {
@@ -59,95 +85,160 @@ final class PageScroll {
     var contentHeight: CGFloat = 0
     var viewportHeight: CGFloat = 0
     @ObservationIgnored let scroller = SoftScroller()
-    @ObservationIgnored var sectionTops: [NotchViews: CGFloat] = [:]
 
     var remaining: CGFloat { max(0, contentHeight - viewportHeight - offset) }
 }
 
+/// L'accueil et la page ouverte. Une tuile s'agrandit pour devenir sa page, et la page y retourne.
 @MainActor
 @Observable
 final class SettingsMotion {
-    static let pageBarHeight: CGFloat = 54
-    static let subBarHeight: CGFloat = 46
+    /// Dernière page ouverte ; gardée prête sous l'accueil.
+    private(set) var page: SettingsPage = .style
+    private(set) var isOpen = false
+    /// 0 : la page a la taille de sa tuile ; 1 : elle remplit la fenêtre.
+    private(set) var reveal: CGFloat = 0
+    /// « Plus d'options » déplié.
+    var isExpanded = false
+    var isSearching = false
+    /// Ligne trouvée par la recherche, le temps d'y aller et de la montrer.
+    private(set) var target: LocalizedStringKey?
+    /// Change à chaque recherche : la même ligne peut être demandée deux fois de suite.
+    private(set) var targetTurn = 0
+    /// La ligne demandée existe bien dans la page.
+    @ObservationIgnored private(set) var isTargetFound = false
 
-    var page: SettingsPage = .content {
-        didSet { if page != oldValue { alignHeaders(on: oldValue) } }
-    }
-    let progress = PagerProgress()
-    @ObservationIgnored let scrolls = Dictionary(
-        uniqueKeysWithValues: SettingsPage.allCases.map { ($0, PageScroll()) })
-    /// Vrai après un clic sur une rubrique, jusqu'au prochain geste : en bas de page, deux rubriques
-    /// sont visibles ensemble et c'est celle qu'on a choisie qui doit rester sélectionnée.
-    @ObservationIgnored private var isPinned = false
-    @ObservationIgnored var openHeight: CGFloat = 0
+    let scroll = PageScroll()
+    @ObservationIgnored private var dragged: CGFloat = 0
+    @ObservationIgnored private var arrival: Task<Void, Never>?
 
-    func scroll(_ page: SettingsPage) -> PageScroll { scrolls[page]! }
+    private static let animation = Animation.timingCurve(0.22, 0.8, 0.24, 1, duration: 0.5)
+    /// Course des doigts qui referme entièrement la page.
+    private static let dragLength: CGFloat = 420
 
-    /// L'aperçu occupe la même hauteur sur toutes les pages : au repos, puis réduit quand on défile.
-    static func fullHeight(_ openHeight: CGFloat) -> CGFloat { openHeight * fullScale + 20 }
-    static func shrinkRange(_ openHeight: CGFloat) -> CGFloat { openHeight * (fullScale - reducedScale) + 6 }
-    private static let fullScale: CGFloat = 0.84
-    private static let reducedScale: CGFloat = 0.42
-    private static let closedScale: CGFloat = 1.6
-
-    static func headerHeight(for page: SettingsPage, openHeight: CGFloat) -> CGFloat {
-        fullHeight(openHeight) + pageBarHeight + (page == .content ? subBarHeight : 0)
-    }
-
-    /// Hauteur et échelle de l'aperçu pour une page.
-    func stage(for page: SettingsPage, openHeight: CGFloat, shrinks: Bool) -> (height: CGFloat, scale: CGFloat) {
-        let range = Self.shrinkRange(openHeight)
-        let used = shrinks ? min(max(scroll(page).offset, 0), range) : 0
-        let scale = page == .closed
-            ? Self.closedScale : Self.fullScale + (Self.reducedScale - Self.fullScale) * used / range
-        return (Self.fullHeight(openHeight) - used, scale)
+    private var animation: Animation? {
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : Self.animation
     }
 
-    /// Avant de quitter une page, les autres prennent la même réduction : l'en-tête ne bouge pas.
-    func alignHeaders(on current: SettingsPage) {
-        guard Defaults[.settingsPreviewShrink] else { return }
-        let range = Self.shrinkRange(openHeight)
-        let used = min(max(scroll(current).offset, 0), range)
-        for other in SettingsPage.allCases where other != current {
-            let own = scroll(other)
-            guard abs(min(max(own.offset, 0), range) - used) > 0.5 else { continue }
-            own.scroller.jump(to: used)
+    // MARK: Ouvrir et fermer
+
+    func open(_ page: SettingsPage, row: LocalizedStringKey? = nil, isExpanded: Bool = false) {
+        isSearching = false
+        arrival?.cancel()
+        scroll.scroller.jump(to: 0)
+        if isOpen {
+            withAnimation(animation) { set(page, row, isExpanded) }
+        } else {
+            set(page, row, isExpanded)
+            isOpen = true
+        }
+        // La page est construite dans une image, puis le mouvement commence : il ne saute pas.
+        Task {
+            try? await Task.sleep(for: .milliseconds(20))
+            if isOpen { withAnimation(animation) { reveal = 1 } }
         }
     }
 
-    // MARK: Rubriques de la page Contenu
-
-    func show(_ module: NotchViews, openHeight: CGFloat, reduceMotion: Bool) {
-        let content = scroll(.content)
-        guard let top = content.sectionTops[module] else { return }
-        let height = Self.fullHeight(openHeight)
-            - (Defaults[.settingsPreviewShrink] ? Self.shrinkRange(openHeight) : 0)
-        let isFirst = content.sectionTops.values.min() == top
-        let target = isFirst ? 0 : top - height - Self.pageBarHeight - Self.subBarHeight
-        let isAnimated = Defaults[.settingsSlideToSection] && !reduceMotion
-        isPinned = true
-        content.scroller.glide(to: target, duration: isAnimated ? 0.7 : 0) {}
+    private func set(_ page: SettingsPage, _ row: LocalizedStringKey?, _ isExpanded: Bool) {
+        self.page = page
+        self.isExpanded = isExpanded
+        target = row
+        targetTurn += 1
+        isTargetFound = false
     }
 
-    func userDidScroll() { isPinned = false }
+    func close() {
+        guard isOpen else { return }
+        isOpen = false
+        target = nil
+        withAnimation(animation) { reveal = 0 }
+    }
 
-    /// Rubrique lue : la ligne de lecture descend avec la page, pour que la dernière soit atteignable.
-    func readSection(openHeight: CGFloat) -> NotchViews? {
-        guard !isPinned, page == .content else { return nil }
-        let content = scroll(.content)
-        let header = stage(for: .content, openHeight: openHeight, shrinks: Defaults[.settingsPreviewShrink]).height
-            + Self.pageBarHeight + Self.subBarHeight
-        let maximum = content.contentHeight - content.viewportHeight
-        let ratio = maximum > 0 ? min(max(content.offset / maximum, 0), 1) : 0
-        let line = content.offset + header + 40 + max(0, content.viewportHeight - header - 80) * ratio
-        return content.sectionTops.filter { $0.value <= line }.max { $0.value < $1.value }?.key
-            ?? content.sectionTops.min { $0.value < $1.value }?.key
+    /// Deux doigts vers la droite : la page suit et retourne vers sa tuile.
+    func drag(by delta: CGFloat) {
+        guard isOpen else { return }
+        dragged = max(0, dragged + delta)
+        reveal = 1 - min(1, dragged / Self.dragLength)
+    }
+
+    func endDrag() {
+        guard dragged > 0 else { return }
+        let isFar = dragged > Self.dragLength * 0.25
+        dragged = 0
+        if isFar { close() } else { withAnimation(animation) { reveal = 1 } }
+    }
+
+    // MARK: Aller à une ligne
+
+    /// La ligne cherchée a une place ; elle peut encore bouger pendant que la page se déplie.
+    func targetMoved(to y: CGFloat, header: CGFloat) {
+        isTargetFound = true
+        arrival?.cancel()
+        arrival = Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            guard !Task.isCancelled else { return }
+            let goal = y - header - (scroll.viewportHeight - header) * 0.4
+            scroll.scroller.glide(to: goal, duration: animation == nil ? 0 : 0.6) {}
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.5)) { target = nil }
+        }
+    }
+}
+
+/// Tailles de l'aperçu en haut d'une page : grand au repos, réduit quand on défile.
+struct PreviewMetrics: Equatable {
+    /// Encoche ouverte, avec la barre posée dessous.
+    var open = CGSize.zero
+    var window = CGSize.zero
+
+    private static let compactHeight: CGFloat = 176
+    /// Feux de la fenêtre et bouton de retour, à gauche ; autant à droite pour rester centré.
+    private static let buttonSpace: CGFloat = 186
+    private static let noticeWidth: CGFloat = 440
+
+    /// Dans une petite fenêtre, l'aperçu laisse la place aux boutons et aux réglages.
+    var fullScale: CGFloat {
+        guard open.height > 0 else { return 0.84 }
+        return min(0.84, max(0.45, min(window.height * 0.42 / open.height, fitting(open.width))))
+    }
+
+    private func fitting(_ width: CGFloat) -> CGFloat { (window.width - 2 * Self.buttonSpace) / width }
+
+    func height(_ page: SettingsPage) -> CGFloat {
+        page.previewShape == .open ? open.height * fullScale + 20 : Self.compactHeight
+    }
+
+    func shrinkRange(_ page: SettingsPage) -> CGFloat {
+        page.previewShape == .open ? open.height * fullScale / 2 + 6 : 0
+    }
+
+    func stage(_ page: SettingsPage, offset: CGFloat, shrinks: Bool) -> (height: CGFloat, scale: CGFloat) {
+        let range = shrinkRange(page)
+        let used = shrinks ? min(max(offset, 0), range) : 0
+        switch page.previewShape {
+        case .open: return (height(page) - used, fullScale * (1 - 0.5 * used / range))
+        case .closed: return (height(page), 1.6)
+        case .notice: return (height(page), min(1.25, max(0.8, fitting(Self.noticeWidth))))
+        }
+    }
+}
+
+extension SettingsPage {
+    enum PreviewShape { case open, closed, notice }
+
+    var previewShape: PreviewShape {
+        switch self {
+        case .closed: return .closed
+        case .alerts: return .notice
+        default: return .open
+        }
     }
 }
 
 // MARK: - Défilement amorti
 
-/// Pilote un défilement natif (vertical, sauf mention) : la page rejoint le doigt en douceur et s'arrête sans rebond.
+/// Pilote un défilement vertical natif : la page rejoint le doigt en douceur et s'arrête sans rebond.
 @MainActor
 final class SoftScroller: NSObject {
     weak var scrollView: NSScrollView?
@@ -157,10 +248,7 @@ final class SoftScroller: NSObject {
         case glide(from: CGFloat, duration: CFTimeInterval)
     }
 
-    private let axis: Axis
     private var elapsed: CFTimeInterval = 0
-
-    init(axis: Axis = .vertical) { self.axis = axis }
 
     private static let longestStep: CFTimeInterval = 1.0 / 45
     private static let smoothing: CFTimeInterval = 0.095
@@ -172,15 +260,12 @@ final class SoftScroller: NSObject {
     private var completion: (() -> Void)?
 
     private var current: CGFloat {
-        guard let origin = scrollView?.contentView.bounds.origin else { return 0 }
-        return axis == .vertical ? origin.y : origin.x
+        scrollView?.contentView.bounds.minY ?? 0
     }
 
     private func clamped(_ value: CGFloat) -> CGFloat {
         guard let scrollView, let document = scrollView.documentView else { return 0 }
-        let room = axis == .vertical
-            ? document.frame.height - scrollView.contentView.bounds.height
-            : document.frame.width - scrollView.contentView.bounds.width
+        let room = document.frame.height - scrollView.contentView.bounds.height
         return min(max(value, 0), max(0, room))
     }
 
@@ -254,9 +339,7 @@ final class SoftScroller: NSObject {
 
     private func apply(_ offset: CGFloat) {
         guard let scrollView else { return }
-        let origin = scrollView.contentView.bounds.origin
-        scrollView.contentView.scroll(
-            to: axis == .vertical ? CGPoint(x: origin.x, y: offset) : CGPoint(x: offset, y: origin.y))
+        scrollView.contentView.scroll(to: CGPoint(x: scrollView.contentView.bounds.minX, y: offset))
         scrollView.reflectScrolledClipView(scrollView.contentView)
     }
 }
@@ -283,8 +366,8 @@ struct ScrollViewFinder: NSViewRepresentable {
     func updateNSView(_ probe: Probe, context: Context) {}
 }
 
-/// Donne au défilement amorti les gestes verticaux de la fenêtre ; les gestes horizontaux
-/// restent au système, qui fait glisser les pages.
+/// Donne au défilement amorti les gestes verticaux de la fenêtre ; deux doigts vers la droite
+/// ramènent à l'accueil.
 struct SettingsWheelMonitor: NSViewRepresentable {
     let motion: SettingsMotion
 
@@ -318,22 +401,17 @@ struct SettingsWheelMonitor: NSViewRepresentable {
             monitor = nil
         }
 
-        /// Rend nil quand le défilement amorti s'occupe du geste.
+        /// Rend nil quand le geste est pris en charge ici.
         func handle(_ event: NSEvent, motion: SettingsMotion) -> NSEvent? {
             let isWheel = event.phase.isEmpty && event.momentumPhase.isEmpty
             if isWheel || event.phase.contains(.began) || event.phase.contains(.mayBegin) { axis = nil }
             let dx = event.scrollingDeltaX, dy = event.scrollingDeltaY
-            let isStarting = axis == nil && (dx != 0 || dy != 0)
-            if isStarting { axis = abs(dx) > abs(dy) ? .horizontal : .vertical }
-            if axis == .horizontal {
-                // Un trajet direct va jusqu'au bout avant de rendre la main aux doigts.
-                if motion.progress.flight != nil { return nil }
-                if isStarting { motion.alignHeaders(on: motion.page) }
-            }
-            guard axis == .vertical, dy != 0 else { return event }
+            if axis == nil, dx != 0 || dy != 0 { axis = abs(dx) > abs(dy) ? .horizontal : .vertical }
+            guard !motion.isSearching else { return event }
+            if axis == .horizontal { return handleBack(event, motion: motion) }
+            guard motion.isOpen, dy != 0 else { return event }
 
-            motion.userDidScroll()
-            let scroller = motion.scroll(motion.page).scroller
+            let scroller = motion.scroll.scroller
             guard Defaults[.settingsSoftness] == .damped,
                 !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             else {
@@ -342,6 +420,18 @@ struct SettingsWheelMonitor: NSViewRepresentable {
             }
             // Une molette envoie des lignes, un trackpad des points.
             scroller.follow(event.hasPreciseScrollingDeltas ? dy : dy * 16)
+            return nil
+        }
+
+        private func handleBack(_ event: NSEvent, motion: SettingsMotion) -> NSEvent? {
+            guard Defaults[.swipeBetweenSettings] else { return event }
+            // L'élan du trackpad ne compte pas : seuls les doigts posés déplacent la page.
+            if event.momentumPhase.isEmpty, !event.phase.isEmpty {
+                // Le sens des doigts, quel que soit le réglage « défilement naturel ».
+                let dx = event.scrollingDeltaX
+                motion.drag(by: event.isDirectionInvertedFromDevice ? dx : -dx)
+            }
+            if event.phase.contains(.ended) || event.phase.contains(.cancelled) { motion.endDrag() }
             return nil
         }
     }

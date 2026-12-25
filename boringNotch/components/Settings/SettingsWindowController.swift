@@ -13,6 +13,8 @@ import Sparkle
 class SettingsWindowController: NSWindowController {
     static let shared = SettingsWindowController()
     private var updaterController: SPUStandardUpdaterController?
+    /// Le mouvement de la fenêtre ouverte.
+    private(set) var motion = SettingsMotion()
     
     private init() {
         let window = NSWindow(
@@ -59,7 +61,7 @@ class SettingsWindowController: NSWindowController {
         window.delegate = self
     }
     
-    /// `module` : rubrique de la page Contenu à montrer.
+    /// `module` : onglet dont la page doit s'ouvrir.
     func showWindow(on module: NotchViews? = nil) {
         // Set app to regular mode first
         NSApp.setActivationPolicy(.regular)
@@ -69,14 +71,14 @@ class SettingsWindowController: NSWindowController {
             NSApp.activate(ignoringOtherApps: true)
             window?.orderFrontRegardless()
             window?.makeKeyAndOrderFront(nil)
+            open(module)
             return
         }
         
         // Contenu créé à l'ouverture et libéré à la fermeture : rien ne tourne fenêtre fermée.
-        // La page s'ouvre sur la première rubrique ; l'aperçu doit montrer la même.
-        if let first = NotchViews.enabled.first { BoringViewCoordinator.shared.currentView = first }
+        motion = SettingsMotion()
         window?.contentView = NSHostingView(
-            rootView: SettingsView(updaterController: updaterController, startModule: module))
+            rootView: SettingsView(updaterController: updaterController, motion: motion))
         
         // Show the window with proper ordering
         window?.orderFrontRegardless()
@@ -86,12 +88,20 @@ class SettingsWindowController: NSWindowController {
         // Activate the app and ensure window gets focus
         NSApp.activate(ignoringOtherApps: true)
         
+        open(module)
+
         // Force window to front after activation
         DispatchQueue.main.async { [weak self] in
             self?.window?.makeKeyAndOrderFront(nil)
         }
     }
     
+    private func open(_ module: NotchViews?) {
+        guard let module else { return }
+        SettingsView.show(module)
+        motion.open(.page(for: module))
+    }
+
     override func close() {
         super.close()
         relinquishFocus()

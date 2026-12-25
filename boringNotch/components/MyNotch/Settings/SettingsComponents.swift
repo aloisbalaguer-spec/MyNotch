@@ -10,9 +10,96 @@ import SwiftUI
 
 enum SettingsStyle {
     static let background = Color(rgb: 0x121317)
+    static let card = Color(rgb: 0x1C1D23)
     static let line = Color.white.opacity(0.10)
     static let rowHeight: CGFloat = 56
-    static let columnWidth: CGFloat = 640
+    static let columnWidth: CGFloat = 680
+}
+
+private struct SettingsHeaderHeightKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 0
+}
+
+extension EnvironmentValues {
+    /// Ce que l'aperçu, une fois réduit, cache en haut d'une page.
+    var settingsHeaderHeight: CGFloat {
+        get { self[SettingsHeaderHeightKey.self] }
+        set { self[SettingsHeaderHeightKey.self] = newValue }
+    }
+}
+
+// MARK: - Cartes
+
+struct SettingsCard<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(spacing: 0) { content() }
+            // Le trait de la dernière ligne passe sous le bord.
+            .padding(.bottom, -1)
+            .padding(.horizontal, 18)
+            .background(SettingsStyle.card)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+}
+
+/// Les réglages rares, repliés au départ.
+struct MoreOptions<Content: View>: View {
+    let count: Int
+    @ViewBuilder let content: () -> Content
+
+    @Environment(SettingsMotion.self) private var motion: SettingsMotion?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let isExpanded = motion?.isExpanded ?? true
+        SettingsCard {
+            Button {
+                withAnimation(reduceMotion ? nil : .timingCurve(0.22, 0.8, 0.24, 1, duration: 0.42)) {
+                    motion?.isExpanded.toggle()
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Text("More options").font(.system(size: 14.5, weight: .semibold))
+                    Text(verbatim: "\(count)").font(.system(size: 13).monospacedDigit()).foregroundStyle(NotchTheme.secondary)
+                    Spacer()
+                    Image(systemName: "chevron.down").font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(NotchTheme.secondary)
+                        .rotationEffect(.degrees(isExpanded ? 180 : 0))
+                }
+                .frame(height: 50)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(Text(isExpanded ? "Expanded" : "Collapsed"))
+            if isExpanded {
+                VStack(spacing: 0) { content() }
+                    .overlay(alignment: .top) { SettingsStyle.line.frame(height: 1) }
+                    .transition(.opacity)
+            }
+        }
+    }
+}
+
+/// Éclaire la ligne trouvée par la recherche et donne sa place à la page.
+private struct SearchTarget: ViewModifier {
+    let title: LocalizedStringKey
+    @Environment(SettingsMotion.self) private var motion: SettingsMotion?
+    @Environment(\.settingsHeaderHeight) private var headerHeight
+
+    func body(content: Content) -> some View {
+        content.background {
+            if let motion, motion.target == title {
+                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.tint.opacity(0.2))
+                    .padding(.horizontal, -10).padding(.vertical, 3)
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(SettingsView.pageSpace)).midY } action: {
+                        motion.targetMoved(to: $0, header: headerHeight)
+                    }
+                    .id(motion.targetTurn)
+                    .transition(.opacity)
+            }
+        }
+    }
 }
 
 // MARK: - Lignes
@@ -51,6 +138,7 @@ struct SettingsRow<Control: View>: View {
         .padding(.vertical, 11)
         .frame(minHeight: SettingsStyle.rowHeight)
         .overlay(alignment: .bottom) { SettingsStyle.line.frame(height: 1) }
+        .modifier(SearchTarget(title: title))
         .modifier(RowAppear())
     }
 }
@@ -68,6 +156,7 @@ struct SettingsTitle: View {
             .padding(.top, 24)
             .padding(.bottom, 2)
             .accessibilityAddTraits(.isHeader)
+            .modifier(SearchTarget(title: text))
             .modifier(RowAppear())
     }
 }
@@ -388,6 +477,19 @@ struct ModuleBadge: View {
             .foregroundStyle(module.accent)
             .frame(width: 32, height: 32)
             .background(RoundedRectangle(cornerRadius: 10).fill(module.accent.opacity(0.15)))
+            .accessibilityHidden(true)
+    }
+}
+
+struct PageBadge: View {
+    let icon: String
+
+    var body: some View {
+        Image(systemName: icon)
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(.tint)
+            .frame(width: 32, height: 32)
+            .background(RoundedRectangle(cornerRadius: 10).fill(.tint.opacity(0.15)))
             .accessibilityHidden(true)
     }
 }

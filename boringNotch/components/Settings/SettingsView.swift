@@ -3,7 +3,7 @@
 //  boringNotch
 //
 //  Created by Richard Kunkli on 07/08/2024.
-//  Refait pour MyNotch : aperçu en direct et huit pages côte à côte.
+//  Refait pour MyNotch : un accueil en mosaïque, dont chaque tuile s'agrandit en page.
 //
 
 import Defaults
@@ -14,126 +14,237 @@ struct SettingsView: View {
     static let pageSpace = "settingsPage"
 
     let updaterController: SPUStandardUpdaterController?
-    private let startModule: NotchViews?
-    private let startPage: SettingsPage
     @State private var motion: SettingsMotion
-
-    // Pas observé : l'encoche change souvent, et toutes les pages seraient refaites.
-    private let coordinator = BoringViewCoordinator.shared
+    @State private var size = CGSize.zero
     @Default(.notchAccent) private var notchAccent
     @Default(.panelSize) private var panelSize
-    @Default(.swipeBetweenSettings) private var swipeBetweenSettings
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Default(.tabBarStyle) private var tabBarStyle
 
     @MainActor
-    init(updaterController: SPUStandardUpdaterController? = nil, motion: SettingsMotion? = nil, startModule: NotchViews? = nil) {
-        self.startModule = startModule
+    init(updaterController: SPUStandardUpdaterController? = nil, motion: SettingsMotion? = nil) {
         self.updaterController = updaterController
-        let motion = motion ?? SettingsMotion()
-        startPage = motion.page
-        _motion = State(initialValue: motion)
+        _motion = State(initialValue: motion ?? SettingsMotion())
     }
 
-    private var openHeight: CGFloat {
-        NotchMetrics.openSize(
-            panel: panelSize,
-            closedHeight: getClosedNotchSize(screenUUID: NSScreen.main?.displayUUID).height
-        ).height
+    private var metrics: PreviewMetrics {
+        let closedHeight = getClosedNotchSize(screenUUID: NSScreen.main?.displayUUID).height
+        let open = NotchMetrics.openSize(panel: panelSize, closedHeight: closedHeight)
+        return PreviewMetrics(
+            open: CGSize(width: open.width, height: open.height + tabBarStyle.detachedHeight), window: size)
     }
 
     var body: some View {
-        ZStack(alignment: .top) {
-            NotchPager(
-                selection: $motion.page, start: startPage, modules: SettingsPage.allCases, progress: motion.progress,
-                isSwipeEnabled: swipeBetweenSettings, skipsMiddle: true
-            ) { page in
-                SettingsPageView(
-                    scroll: motion.scroll(page),
-                    topInset: SettingsMotion.headerHeight(for: page, openHeight: openHeight),
-                    shrinkRange: SettingsMotion.shrinkRange(openHeight),
-                    onScroll: { if page == .content { followSection() } }
-                ) { content(page) }
-                .overlay(alignment: .top) {
-                    PageTop(page: page, motion: motion, openHeight: openHeight, onSelectModule: show)
+        ZStack(alignment: .topLeading) {
+            SettingsMosaic(motion: motion, size: size, onOpen: open)
+                .overlay(alignment: .topTrailing) {
+                    SearchButton { motion.isSearching = true }.padding(.trailing, 26).padding(.top, 11)
                 }
+                .modifier(HomeRecede(motion: motion))
+            SettingsPageLayer(motion: motion, metrics: metrics, updater: updaterController?.updater, onOpen: open)
+                .modifier(PageReveal(motion: motion, size: size))
+            if motion.isSearching {
+                SettingsSearch(motion: motion) { open($0, row: $1) }.transition(.opacity)
             }
-            BottomFade(motion: motion)
-            SettingsHeader(
-                motion: motion, openHeight: openHeight, onSelectPage: { motion.page = $0 },
-                onSelectModule: show)
         }
-        .onChange(of: openHeight, initial: true) { motion.openHeight = openHeight }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+        .animation(.easeOut(duration: 0.18), value: motion.isSearching)
         .background(SettingsStyle.background)
         .background(SettingsWheelMonitor(motion: motion))
+        .background { shortcuts }
         .foregroundStyle(NotchTheme.text)
         .tint(notchAccent.color)
         .environment(\.notchAccent, notchAccent.color)
+        .environment(motion)
         .preferredColorScheme(.dark)
         .ignoresSafeArea()
-        .task {
-            guard let startModule else { return }
-            // Les rubriques doivent être mesurées avant de pouvoir y glisser.
-            try? await Task.sleep(for: .milliseconds(300))
-            show(startModule)
-        }
         .frame(minWidth: 820, minHeight: 560)
     }
 
-    @ViewBuilder
-    private func content(_ page: SettingsPage) -> some View {
-        switch page {
-        case .tabs: TabsPage()
-        case .content: ContentPage(scroll: motion.scroll(.content))
-        case .panel: PanelPage()
-        case .closed: ClosedPage()
-        case .gestures: GesturesPage()
-        case .alerts: AlertsPage()
-        case .profiles: ProfilesPage()
-        case .general: GeneralPage(updater: updaterController?.updater)
+    private var shortcuts: some View {
+        Group {
+            Button("Search") { motion.isSearching = true }.keyboardShortcut("f")
+            Button("Back") {
+                if motion.isSearching { motion.isSearching = false } else { motion.close() }
+            }
+            .keyboardShortcut(.cancelAction)
+        }
+        .opacity(0)
+        .accessibilityHidden(true)
+    }
+
+    private func open(_ page: SettingsPage) { open(page, row: nil) }
+
+    private func open(_ page: SettingsPage, row: SettingsEntry?) {
+        if case .module(let module) = page { Self.show(module) }
+        motion.open(page, row: row?.title, isExpanded: row?.isExtra ?? false)
+    }
+
+    /// L'aperçu montre l'onglet réglé, s'il est affiché.
+    static func show(_ module: NotchViews) {
+        if NotchViews.enabled.contains(module) { BoringViewCoordinator.shared.currentView = module }
+    }
+}
+
+// MARK: - De la tuile à la page
+
+/// La page est à sa taille finale ; seule la fenêtre qui la montre s'agrandit depuis la tuile.
+private struct PageReveal: ViewModifier {
+    let motion: SettingsMotion
+    let size: CGSize
+
+    func body(content: Content) -> some View {
+        content
+            .modifier(Opening(progress: motion.reveal, tile: MosaicGrid.frame(motion.page, in: size)))
+            .allowsHitTesting(motion.isOpen)
+            .accessibilityHidden(!motion.isOpen)
+    }
+
+    private struct Opening: ViewModifier, Animatable {
+        var progress: CGFloat
+        let tile: CGRect
+
+        nonisolated var animatableData: CGFloat {
+            get { progress }
+            set { progress = newValue }
+        }
+
+        func body(content: Content) -> some View {
+            content
+                .clipShape(OpeningShape(progress: progress, tile: tile))
+                // La tuile se fond dans la page pendant le tout début du mouvement.
+                .opacity(min(1, progress * 5))
         }
     }
 
-    private func show(_ module: NotchViews) {
-        coordinator.currentView = module
-        motion.show(module, openHeight: openHeight, reduceMotion: reduceMotion)
-    }
+    private struct OpeningShape: Shape {
+        let progress: CGFloat
+        let tile: CGRect
 
-    /// L'aperçu montre la rubrique en cours de lecture.
-    private func followSection() {
-        if let module = motion.readSection(openHeight: openHeight), module != coordinator.currentView {
-            coordinator.currentView = module
+        func path(in rect: CGRect) -> Path {
+            func mix(_ from: CGFloat, _ to: CGFloat) -> CGFloat { from + (to - from) * progress }
+            let window = CGRect(
+                x: mix(tile.minX, 0), y: mix(tile.minY, 0),
+                width: mix(tile.width, rect.width), height: mix(tile.height, rect.height))
+            return Path(roundedRect: window, cornerRadius: mix(MosaicGrid.radius, 0), style: .continuous)
         }
     }
 }
 
-private struct SettingsPageView<Content: View>: View {
-    let scroll: PageScroll
-    let topInset: CGFloat
-    let shrinkRange: CGFloat
-    let onScroll: () -> Void
+/// L'accueil recule derrière la page.
+private struct HomeRecede: ViewModifier {
+    let motion: SettingsMotion
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(1 - 0.05 * motion.reveal)
+            .opacity(1 - Double(motion.reveal))
+            .allowsHitTesting(!motion.isOpen)
+            .accessibilityHidden(motion.isOpen)
+    }
+}
+
+// MARK: - La page
+
+private struct SettingsPageLayer: View {
+    let motion: SettingsMotion
+    let metrics: PreviewMetrics
+    let updater: SPUUpdater?
+    let onOpen: (SettingsPage) -> Void
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            PageScrollView(motion: motion, metrics: metrics) {
+                SettingsPageContent(page: motion.page, updater: updater)
+                    .modifier(PageArrival())
+                    .id(motion.page)
+            }
+            TopFade(motion: motion, metrics: metrics)
+            BottomFade(motion: motion)
+            SettingsHeader(motion: motion, metrics: metrics, onOpen: onOpen)
+            HStack {
+                StageButton(icon: "chevron.left", title: "Settings") { motion.close() }.padding(.leading, 84)
+                Spacer()
+                StageButton(icon: "magnifyingglass", title: "Search") { motion.isSearching = true }
+                    .padding(.trailing, 14)
+            }
+            .padding(.top, 9)
+        }
+        .background(SettingsStyle.background)
+    }
+}
+
+/// La nouvelle page monte en place. Pas de `transition` : elle gardait parfois l'ancienne page affichée.
+private struct PageArrival: ViewModifier {
+    @State private var hasArrived = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.opacity(hasArrived ? 1 : 0).offset(y: hasArrived ? 0 : 14)
+            .onAppear { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.35)) { hasArrived = true } }
+    }
+}
+
+private struct SettingsPageContent: View {
+    let page: SettingsPage
+    let updater: SPUUpdater?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 11) {
+                if case .module(let module) = page {
+                    ModuleBadge(module: module)
+                } else {
+                    PageBadge(icon: page.icon)
+                }
+                Text(page.label).font(.system(size: 20, weight: .bold))
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            content
+        }
+        .padding(.top, 22)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch page {
+        case .style: StylePage()
+        case .tabBar: TabBarPage()
+        case .closed: ClosedPage()
+        case .header: HeaderPage()
+        case .alerts: AlertsPage()
+        case .gestures: GesturesPage()
+        case .profiles: ProfilesPage()
+        case .general: GeneralPage(updater: updater)
+        case .module(let module): ModulePage(module: module)
+        }
+    }
+}
+
+private struct PageScrollView<Content: View>: View {
+    let motion: SettingsMotion
+    let metrics: PreviewMetrics
     @ViewBuilder let content: () -> Content
 
     @Default(.settingsSoftness) private var softness
     @Default(.settingsPreviewShrink) private var shrinks
 
     var body: some View {
+        let scroll = motion.scroll
         ScrollView(.vertical) {
             VStack(spacing: 0) {
-                Color.clear.frame(height: topInset)
-                VStack(alignment: .leading, spacing: 0) { content() }
-                    .frame(maxWidth: SettingsStyle.columnWidth)
+                Color.clear.frame(height: metrics.height(motion.page))
+                content().frame(maxWidth: SettingsStyle.columnWidth)
             }
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 30)
-            .padding(.bottom, 24)
-            // Même une page courte peut défiler assez pour garder l'aperçu réduit en y arrivant.
-            .frame(minHeight: shrinks ? scroll.viewportHeight + shrinkRange : nil, alignment: .top)
+            .padding(.bottom, 40)
             .coordinateSpace(name: SettingsView.pageSpace)
             .background(ScrollViewFinder(scroller: scroll.scroller))
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView(axis: .vertical)) } action: { frame in
                 scroll.contentHeight = frame.height
                 scroll.offset = -frame.minY
-                onScroll()
             }
         }
         .scrollIndicators(.never)
@@ -142,6 +253,27 @@ private struct SettingsPageView<Content: View>: View {
             RowMagnetBehavior(isEnabled: softness == .magnetic, rowHeight: SettingsStyle.rowHeight)
         )
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { scroll.viewportHeight = $0 }
+        .environment(
+            \.settingsHeaderHeight,
+            metrics.height(motion.page) - (shrinks ? metrics.shrinkRange(motion.page) : 0))
+    }
+}
+
+private struct TopFade: View {
+    let motion: SettingsMotion
+    let metrics: PreviewMetrics
+    @Default(.settingsPreviewShrink) private var shrinks
+    @Default(.settingsEdgeFade) private var fades
+
+    var body: some View {
+        let offset = motion.scroll.offset
+        LinearGradient(
+            colors: [SettingsStyle.background, SettingsStyle.background.opacity(0)], startPoint: .top, endPoint: .bottom
+        )
+        .frame(height: 34)
+        .opacity(fades ? min(1, max(0, offset) / 40) : 0)
+        .padding(.top, metrics.stage(motion.page, offset: offset, shrinks: shrinks).height)
+        .allowsHitTesting(false)
     }
 }
 
@@ -156,7 +288,26 @@ private struct BottomFade: View {
         )
         .frame(height: 44)
         .frame(maxHeight: .infinity, alignment: .bottom)
-        .opacity(fades ? min(1, motion.scroll(motion.page).remaining / 40) : 0)
+        .opacity(fades ? min(1, motion.scroll.remaining / 40) : 0)
         .allowsHitTesting(false)
+    }
+}
+
+private struct StageButton: View {
+    let icon: String
+    let title: LocalizedStringKey
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Image(systemName: icon).font(.system(size: 11, weight: .bold))
+                Text(title).font(.system(size: 13, weight: .semibold))
+            }
+            .padding(.horizontal, 12).frame(height: 28)
+            .background(Capsule().fill(Color(rgb: 0x0A0C12).opacity(0.5)))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(NotchPressStyle())
     }
 }

@@ -2,38 +2,87 @@
 //  SettingsNotchPages.swift
 //  MyNotch
 //
-//  Pages Onglets, Panneau, Fermée, Gestes et Profils.
+//  Pages Style, Barre d'onglets, Encoche fermée, Batterie et boutons, Gestes et Profils.
 //
 
 import AVFoundation
 import Defaults
 import SwiftUI
 
-// MARK: - Onglets
+// MARK: - Style
 
-struct TabsPage: View {
+struct StylePage: View {
+    @Default(.panelSize) private var panelSize
+    @Default(.notchAccent) private var notchAccent
+
+    var body: some View {
+        SettingsCard {
+            SettingsRow("Panel size", selection: $panelSize, label: \.label)
+            SettingsRow(title: "Accent color", detail: "Each module can have its own") {
+                AccentDots(selection: notchAccent) { if let accent = $0 { notchAccent = accent } }
+            }
+        }
+        MoreOptions(count: 2) {
+            SettingsToggle("Large rounded corners", key: .cornerRadiusScaling)
+            SettingsToggle("Shadow", key: .enableShadow)
+        }
+    }
+}
+
+// MARK: - Barre d'onglets
+
+/// Affiche ou masque un onglet.
+struct ModuleToggle: View {
+    let module: NotchViews
+    /// Redessine l'interrupteur quand un onglet est affiché ou masqué ailleurs.
+    @EnabledModules private var enabledModules
+
+    var body: some View {
+        Toggle(isOn: Binding(get: { enabledModules.contains(module) }, set: show)) { Text(module.label) }
+            .labelsHidden().toggleStyle(.switch)
+    }
+
+    private func show(_ isShown: Bool) {
+        Defaults[module.visibilityKey] = isShown
+        let coordinator = BoringViewCoordinator.shared
+        // L'aperçu et l'encoche ne restent pas sur un onglet retiré.
+        let enabled = NotchViews.enabled
+        if !enabled.contains(coordinator.currentView), let first = enabled.first { coordinator.currentView = first }
+    }
+}
+
+struct TabBarPage: View {
     @Default(.tabBarStyle) private var tabBarStyle
     @Default(.glassClarity) private var glassClarity
     @Default(.glassTint) private var glassTint
     @Default(.tabIconColor) private var tabIconColor
     @Default(.moduleOrder) private var order
     @Default(.timeTools) private var timeTools
-    /// Redessine la page quand un onglet est affiché ou masqué.
-    @EnabledModules private var enabledModules
     @ObservedObject private var coordinator = BoringViewCoordinator.shared
 
+    /// Le verre et ses icônes n'existent que sous l'encoche.
+    private var isGlass: Bool { tabBarStyle == .bottom }
+
     var body: some View {
-        SettingsRow("Tab bar", selection: $tabBarStyle, label: \.label)
-        if tabBarStyle == .bottom {
+        SettingsCard {
+            SettingsRow("Tab bar", selection: $tabBarStyle, label: \.label)
             percent("Transparency", detail: "Of the bar and of announcements under the notch", $glassClarity)
             percent("Black", detail: "Darkens the glass", $glassTint)
+        }
+        SettingsCard { tabs }
+        MoreOptions(count: 2) {
             SettingsRow(title: "Icon color") {
                 AccentDots(selection: tabIconColor) { if let color = $0 { tabIconColor = color } }
             }
+            .disabled(!isGlass).opacity(isGlass ? 1 : 0.45)
+            SettingsSwitch(
+                title: "Reopen on the last tab", detail: "Otherwise: music if it is playing, then a running timer, then calendar",
+                isOn: $coordinator.openLastTabByDefault)
         }
-        SettingsSwitch(
-            title: "Reopen on the last tab", detail: "Otherwise: music if it is playing, then a running timer, then calendar",
-            isOn: $coordinator.openLastTabByDefault)
+    }
+
+    @ViewBuilder
+    private var tabs: some View {
         SettingsTitle("Tabs shown")
         let modules = NotchViews.available(order: order, tools: timeTools)
         ForEach(Array(modules.enumerated()), id: \.element) { index, module in
@@ -43,8 +92,7 @@ struct TabsPage: View {
                 Spacer()
                 move("chevron.up", "Move up", index, to: index - 1, count: modules.count)
                 move("chevron.down", "Move down", index, to: index + 1, count: modules.count)
-                Toggle(isOn: isShown(module)) { Text(module.label) }
-                    .labelsHidden().toggleStyle(.switch).padding(.leading, 6)
+                ModuleToggle(module: module).padding(.leading, 6)
             }
             .frame(minHeight: SettingsStyle.rowHeight)
             .overlay(alignment: .bottom) { SettingsStyle.line.frame(height: 1) }
@@ -73,26 +121,11 @@ struct TabsPage: View {
         .disabled(!(0..<count).contains(target))
         .opacity((0..<count).contains(target) ? 1 : 0.25)
     }
-
-    private func isShown(_ module: NotchViews) -> Binding<Bool> {
-        Binding(
-            get: { enabledModules.contains(module) },
-            set: { newValue in
-                Defaults[module.visibilityKey] = newValue
-                // L'aperçu et l'encoche ne restent pas sur un onglet retiré.
-                let enabled = NotchViews.enabled
-                if !enabled.contains(coordinator.currentView), let first = enabled.first {
-                    coordinator.currentView = first
-                }
-            })
-    }
 }
 
-// MARK: - Panneau
+// MARK: - Batterie et boutons
 
-struct PanelPage: View {
-    @Default(.panelSize) private var panelSize
-    @Default(.notchAccent) private var notchAccent
+struct HeaderPage: View {
     @Default(.showBatteryIndicator) private var showBatteryIndicator
     @Default(.showMirror) private var showMirror
     @Default(.mirrorShape) private var mirrorShape
@@ -100,32 +133,25 @@ struct PanelPage: View {
     private var hasCamera: Bool { AVCaptureDevice.default(for: .video) != nil }
 
     var body: some View {
-        SettingsRow("Panel size", selection: $panelSize, label: \.label)
-        SettingsRow(title: "Accent color", detail: "Each module can have its own") {
-            AccentDots(selection: notchAccent) { if let accent = $0 { notchAccent = accent } }
+        SettingsCard {
+            SettingsToggle("Battery", key: .showBatteryIndicator)
+            SettingsToggle("Battery percentage", key: .showBatteryPercentage).disabled(!showBatteryIndicator)
         }
-        SettingsToggle("Large rounded corners", key: .cornerRadiusScaling)
-        SettingsToggle("Shadow", key: .enableShadow)
-
-        SettingsTitle("Header")
-        SettingsToggle("Battery", key: .showBatteryIndicator)
-        Group {
-            SettingsToggle("Battery percentage", key: .showBatteryPercentage)
-            SettingsToggle("Charging icon", key: .showPowerStatusIcons)
-        }
-        .disabled(!showBatteryIndicator)
-        SettingsToggle("Settings button", key: .settingsIconInNotch)
-        SettingsSwitch(
-            title: "Mirror", detail: hasCamera ? "A button shows the camera" : "No camera found",
-            isOn: $showMirror
-        )
-        .disabled(!hasCamera)
-        if showMirror {
-            SettingsRow(title: "Mirror shape") {
-                SlidingSegment(
-                    items: [SegmentOption(MirrorShapeEnum.rectangle, "Square"), SegmentOption(.circle, "Circle")],
-                    selection: mirrorShape
-                ) { mirrorShape = $0 }
+        MoreOptions(count: showMirror ? 4 : 3) {
+            SettingsToggle("Charging icon", key: .showPowerStatusIcons).disabled(!showBatteryIndicator)
+            SettingsToggle("Settings button", key: .settingsIconInNotch)
+            SettingsSwitch(
+                title: "Mirror", detail: hasCamera ? "A button shows the camera" : "No camera found",
+                isOn: $showMirror
+            )
+            .disabled(!hasCamera)
+            if showMirror {
+                SettingsRow(title: "Mirror shape") {
+                    SlidingSegment(
+                        items: [SegmentOption(MirrorShapeEnum.rectangle, "Square"), SegmentOption(.circle, "Circle")],
+                        selection: mirrorShape
+                    ) { mirrorShape = $0 }
+                }
             }
         }
     }
@@ -145,26 +171,37 @@ struct ClosedPage: View {
     @Default(.nonNotchHeight) private var nonNotchHeight
     @ObservedObject private var coordinator = BoringViewCoordinator.shared
 
+    private var extraCount: Int {
+        7 + (notchHeightMode == .custom ? 1 : 0) + (nonNotchHeightMode == .custom ? 1 : 0)
+    }
+
     var body: some View {
-        slot("On the left", $left)
-        slot("On the right", $right)
-        SettingsToggle(
-            "Adapt to what is happening", detail: "A running timer, then waiting files, take these places",
-            key: .closedNotchAdapts)
-        SettingsToggle("Animated face when nothing is shown", key: .showNotHumanFace)
-
-        SettingsTitle("Music")
-        SettingsSwitch(
-            title: "Show the current track", detail: "Artwork and visualizer",
-            isOn: $coordinator.musicLiveActivityEnabled)
-        SettingsRow(title: "Hide after pausing") {
-            Stepper(value: $waitInterval, in: 0...10, step: 1) {
-                Text("\(Int(waitInterval)) s").font(.system(size: 13).monospacedDigit())
-            }
+        SettingsCard {
+            slot("On the left", $left)
+            slot("On the right", $right)
+            SettingsToggle(
+                "Adapt to what is happening", detail: "A running timer, then waiting files, take these places",
+                key: .closedNotchAdapts)
+            SettingsSwitch(
+                title: "Show the current track", detail: "Artwork and visualizer",
+                isOn: $coordinator.musicLiveActivityEnabled)
         }
-        SettingsSwitch(title: "Announce track changes", isOn: $enableSneakPeek)
+        MoreOptions(count: extraCount) {
+            SettingsRow(title: "Hide after pausing") {
+                Stepper(value: $waitInterval, in: 0...10, step: 1) {
+                    Text("\(Int(waitInterval)) s").font(.system(size: 13).monospacedDigit())
+                }
+            }
+            SettingsSwitch(title: "Announce track changes", isOn: $enableSneakPeek)
+            SettingsToggle("Animated face when nothing is shown", key: .showNotHumanFace)
+            heights
+        }
+        .onChange(of: [notchHeight, nonNotchHeight]) { refreshNotch() }
+        .onChange(of: [notchHeightMode, nonNotchHeightMode]) { refreshNotch() }
+    }
 
-        SettingsTitle("Size")
+    @ViewBuilder
+    private var heights: some View {
         heightRow("Height with a notch", mode: $notchHeightMode)
         if notchHeightMode == .custom {
             SettingsSlider(
@@ -183,8 +220,6 @@ struct ClosedPage: View {
             Text("Hide for media app only").tag(HideNotchOption.nowPlayingOnly)
             Text("Never hide").tag(HideNotchOption.never)
         }
-        .onChange(of: [notchHeight, nonNotchHeight]) { refreshNotch() }
-        .onChange(of: [notchHeightMode, nonNotchHeightMode]) { refreshNotch() }
     }
 
     private func slot(_ title: LocalizedStringKey, _ selection: Binding<ClosedSlot>) -> some View {
@@ -216,39 +251,41 @@ struct GesturesPage: View {
     @Default(.settingsSoftness) private var softness
 
     var body: some View {
-        SettingsSwitch(title: "Open on hover", detail: "Otherwise, on click", isOn: $openNotchOnHover)
-        SettingsSlider(
-            title: "Hover delay",
-            value: Binding(get: { CGFloat(minimumHoverDuration) }, set: { minimumHoverDuration = Double($0) }),
-            range: 0...1, step: 0.1,
-            valueText: minimumHoverDuration.formatted(.number.precision(.fractionLength(1))) + " s"
-        )
-        .disabled(!openNotchOnHover)
-        SettingsToggle("Two fingers in the notch", detail: "Switches tabs", key: .swipeBetweenTabs)
-        SettingsToggle("Two fingers in settings", detail: "Switches pages", key: .swipeBetweenSettings)
-        SettingsSwitch(
-            title: "Swipe down to open", detail: "Two fingers on the closed notch", isOn: $enableGestures)
-        Group {
-            SettingsToggle("Swipe up to close", key: .closeGestureEnabled)
-            SettingsRow(title: "Sensitivity") {
-                SlidingSegment(
-                    items: [SegmentOption(CGFloat(300), "Low"), SegmentOption(200, "Medium"), SegmentOption(100, "High")],
-                    selection: gestureSensitivity
-                ) { gestureSensitivity = $0 }
-            }
+        SettingsCard {
+            SettingsSwitch(title: "Open on hover", detail: "Otherwise, on click", isOn: $openNotchOnHover)
+            SettingsSlider(
+                title: "Hover delay",
+                value: Binding(get: { CGFloat(minimumHoverDuration) }, set: { minimumHoverDuration = Double($0) }),
+                range: 0...1, step: 0.1,
+                valueText: minimumHoverDuration.formatted(.number.precision(.fractionLength(1))) + " s"
+            )
+            .disabled(!openNotchOnHover)
+            SettingsToggle("Two fingers in the notch", detail: "Switches tabs", key: .swipeBetweenTabs)
+            SettingsSwitch(
+                title: "Swipe down to open", detail: "Two fingers on the closed notch", isOn: $enableGestures)
         }
-        .disabled(!enableGestures)
-        SettingsToggle("Haptic feedback", key: .enableHaptics)
-
-        SettingsTitle("Motion in settings")
-        SettingsRow("Scroll smoothness", selection: $softness, label: \.label)
-        SettingsToggle("Fade at top and bottom", detail: "Rows fade at the edges", key: .settingsEdgeFade)
-        SettingsToggle("Progressive appearance", detail: "Rows rise as they enter", key: .settingsRowAppear)
-        SettingsToggle(
-            "Shrinking preview", detail: "The notch gets smaller as you scroll down",
-            key: .settingsPreviewShrink)
-        SettingsToggle(
-            "Slide to section", detail: "Scrolls to the chosen module", key: .settingsSlideToSection)
+        MoreOptions(count: 8) {
+            Group {
+                SettingsToggle("Swipe up to close", key: .closeGestureEnabled)
+                SettingsRow(title: "Sensitivity") {
+                    SlidingSegment(
+                        items: [SegmentOption(CGFloat(300), "Low"), SegmentOption(200, "Medium"), SegmentOption(100, "High")],
+                        selection: gestureSensitivity
+                    ) { gestureSensitivity = $0 }
+                }
+            }
+            .disabled(!enableGestures)
+            SettingsToggle("Haptic feedback", key: .enableHaptics)
+            SettingsTitle("Motion in settings")
+            SettingsToggle(
+                "Two fingers in settings", detail: "To the right, back to the tiles", key: .swipeBetweenSettings)
+            SettingsRow("Scroll smoothness", selection: $softness, label: \.label)
+            SettingsToggle("Fade at top and bottom", detail: "Rows fade at the edges", key: .settingsEdgeFade)
+            SettingsToggle("Progressive appearance", detail: "Rows rise as they enter", key: .settingsRowAppear)
+            SettingsToggle(
+                "Shrinking preview", detail: "The notch gets smaller as you scroll down",
+                key: .settingsPreviewShrink)
+        }
     }
 }
 
@@ -259,22 +296,26 @@ struct ProfilesPage: View {
     @Default(.activeProfileID) private var activeProfileID
 
     var body: some View {
-        ForEach(profiles) { profile in
-            ProfileRow(profile: profile, isActive: profile.id == activeProfileID)
+        SettingsCard {
+            ForEach(profiles) { profile in
+                ProfileRow(profile: profile, isActive: profile.id == activeProfileID)
+            }
+            SettingsRow(title: "New profile", detail: "Each setting changes the active profile") {
+                NotchCapsuleButton(title: "Duplicate the active profile") { NotchProfiles.duplicateActive() }
+            }
         }
-        SettingsRow(title: "New profile", detail: "Each setting changes the active profile") {
-            NotchCapsuleButton(title: "Duplicate the active profile") { NotchProfiles.duplicateActive() }
-        }
-        SettingsToggle(
-            "Profile button in the notch", detail: "One click switches to the next one",
-            key: .profileButtonInNotch)
-        SettingsRow(
-            title: "Focus modes",
-            detail: "In System Settings, open Focus, choose a mode, then add the MyNotch filter"
-        ) {
-            NotchCapsuleButton(title: "Open System Settings") {
-                if let url = URL(string: "x-apple.systempreferences:com.apple.Focus-Settings.extension") {
-                    NSWorkspace.shared.open(url)
+        MoreOptions(count: 2) {
+            SettingsToggle(
+                "Profile button in the notch", detail: "One click switches to the next one",
+                key: .profileButtonInNotch)
+            SettingsRow(
+                title: "Focus modes",
+                detail: "In System Settings, open Focus, choose a mode, then add the MyNotch filter"
+            ) {
+                NotchCapsuleButton(title: "Open System Settings") {
+                    if let url = URL(string: "x-apple.systempreferences:com.apple.Focus-Settings.extension") {
+                        NSWorkspace.shared.open(url)
+                    }
                 }
             }
         }

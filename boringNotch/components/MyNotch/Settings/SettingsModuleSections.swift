@@ -2,7 +2,7 @@
 //  SettingsModuleSections.swift
 //  MyNotch
 //
-//  Rubriques Temps, Chrono, Météo, Bluetooth et Applications de la page Contenu.
+//  Rubriques Temps, Chrono, Météo, Bluetooth et Applications : essentiel et réglages rares.
 //
 
 import Defaults
@@ -12,14 +12,10 @@ import SwiftUI
 
 struct TimersSection: View {
     @Default(.timeTools) private var tools
-    @Default(.timerPresets) private var presets
     @Default(.pomodoroWork) private var work
     @Default(.pomodoroBreak) private var shortBreak
     @Default(.pomodoroLongBreak) private var longBreak
     @Default(.timerSound) private var sound
-
-    private static let presetChoices = [1, 5, 10, 15, 20, 25, 30, 45, 60, 90]
-    private static let maximumPresets = 4
 
     private enum Rhythm { case classic, long }
 
@@ -33,28 +29,6 @@ struct TimersSection: View {
 
     var body: some View {
         SettingsRow("Tools", selection: $tools, label: \.label)
-        SettingsRow(title: "Details shown") {
-            ChipFlow {
-                SettingsToggleChip("Quick durations", key: .showTimerPresets)
-                SettingsToggleChip("End time", key: .showTimerEnd)
-                if tools != .separate {
-                    SettingsToggleChip("Laps", key: .showLaps)
-                    SettingsToggleChip("Hundredths", key: .showHundredths)
-                }
-            }
-        }
-        SettingsRow(title: "Quick durations", detail: "4 at most, in minutes") {
-            ChipFlow {
-                ForEach(Self.presetChoices, id: \.self) { minutes in
-                    let isOn = presets.contains(minutes)
-                    SettingsChip(title: Text(verbatim: "\(minutes)"), isOn: isOn) {
-                        presets = isOn ? presets.filter { $0 != minutes } : (presets + [minutes]).sorted()
-                    }
-                    .disabled(!isOn && presets.count >= Self.maximumPresets)
-                }
-            }
-            .frame(maxWidth: 440, alignment: .trailing)
-        }
         if tools == .withPomodoro {
             SettingsRow(title: "Pomodoro", detail: "Work and break, in minutes") {
                 SlidingSegment(
@@ -90,14 +64,35 @@ struct TimersSection: View {
     }
 }
 
-struct StopwatchSection: View {
+struct TimersExtras: View {
+    @Default(.timeTools) private var tools
+    @Default(.timerPresets) private var presets
+
+    private static let presetChoices = [1, 5, 10, 15, 20, 25, 30, 45, 60, 90]
+    private static let maximumPresets = 4
 
     var body: some View {
         SettingsRow(title: "Details shown") {
             ChipFlow {
-                SettingsToggleChip("Laps", key: .showLaps)
-                SettingsToggleChip("Hundredths", key: .showHundredths)
+                SettingsToggleChip("Quick durations", key: .showTimerPresets)
+                SettingsToggleChip("End time", key: .showTimerEnd)
+                if tools != .separate {
+                    SettingsToggleChip("Laps", key: .showLaps)
+                    SettingsToggleChip("Hundredths", key: .showHundredths)
+                }
             }
+        }
+        SettingsRow(title: "Quick durations", detail: "4 at most, in minutes") {
+            ChipFlow {
+                ForEach(Self.presetChoices, id: \.self) { minutes in
+                    let isOn = presets.contains(minutes)
+                    SettingsChip(title: Text(verbatim: "\(minutes)"), isOn: isOn) {
+                        presets = isOn ? presets.filter { $0 != minutes } : (presets + [minutes]).sorted()
+                    }
+                    .disabled(!isOn && presets.count >= Self.maximumPresets)
+                }
+            }
+            .frame(maxWidth: 440, alignment: .trailing)
         }
     }
 }
@@ -105,9 +100,6 @@ struct StopwatchSection: View {
 // MARK: - Météo
 
 struct WeatherSection: View {
-    private let weather = WeatherManager.shared
-    @Default(.weatherUnit) private var unit
-
     var body: some View {
         WeatherPlaceRows()
         SettingsRow(title: "Details shown") {
@@ -120,6 +112,13 @@ struct WeatherSection: View {
             }
         }
         SettingsToggle("Living sky", detail: "Sun, clouds, rain and snow move while the tab is open", key: .livingSky)
+    }
+}
+
+struct WeatherExtras: View {
+    @Default(.weatherUnit) private var unit
+
+    var body: some View {
         SettingsRow("Unit", selection: $unit, label: \.label)
         SettingsRow(title: "Weather data by Open-Meteo.com", detail: "Only an approximate position is sent, within about 1 km") {
             NotchCapsuleButton(title: "See") {

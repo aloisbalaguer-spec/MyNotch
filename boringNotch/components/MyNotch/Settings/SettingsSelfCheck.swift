@@ -11,15 +11,15 @@ import Defaults
 import SwiftUI
 
 extension NotchSelfCheck {
-    static func checkSettings() async {
+    private static let checkSize = CGSize(width: 900, height: 720)
+
+    private static func openSettings(_ motion: SettingsMotion, at origin: CGPoint? = nil) async -> (NSWindow, NSView) {
         BoringViewCoordinator.shared.currentView = NotchViews.enabled.first ?? .music
-        let motion = SettingsMotion()
-        let size = CGSize(width: 900, height: 720)
         let window = NSWindow(
-            contentRect: CGRect(origin: NSScreen.main?.visibleFrame.origin ?? .zero, size: size),
+            contentRect: CGRect(origin: origin ?? NSScreen.main?.visibleFrame.origin ?? .zero, size: checkSize),
             styleMask: .borderless, backing: .buffered, defer: false)
-        // À l'écran mais invisible : macOS n'anime pas une fenêtre placée hors écran.
-        window.alphaValue = 0
+        // À l'écran mais invisible : macOS n'anime pas toujours une fenêtre placée hors écran.
+        window.alphaValue = origin == nil ? 0 : 1
         window.ignoresMouseEvents = true
         let host = NSHostingView(rootView: SettingsView(motion: motion))
         window.contentView = host
@@ -28,29 +28,94 @@ extension NotchSelfCheck {
         sampleMusic()
         sampleEvents()
         await pause(0.4)
+        return (window, host)
+    }
 
-        let index = SettingsPage.allCases.firstIndex(of: .content) ?? 0
-        expect(abs(motion.progress.value - CGFloat(index)) < 0.01, "réglages ouverts sur Contenu")
-        save(host, "reglages-content")
-        await checkResize(host)
-        await checkSections(motion, host)
-
-        checkWheel(motion)
-        await pause(0.8)
-
-        for page in SettingsPage.allCases where page != .content {
-            motion.page = page
+    /// Hors écran : le vrai verre n'apparaît que sur une photo de fenêtre visible.
+    static func photographSettings() async {
+        let motion = SettingsMotion()
+        let (window, _) = await openSettings(motion, at: CGPoint(x: -4000, y: -4000))
+        photo([window], "accueil")
+        for page in SettingsPage.allCases {
+            if case .module(let module) = page { SettingsView.show(module) }
+            motion.open(page)
+            await pause(0.9)
+            photo([window], page.id)
+            motion.close()
             await pause(0.6)
-            let position = CGFloat(SettingsPage.allCases.firstIndex(of: page) ?? 0)
-            expect(abs(motion.progress.value - position) < 0.01, "page \(page.rawValue) atteinte")
-            save(host, "reglages-\(page.rawValue)")
-            let scroll = motion.scroll(page)
-            guard scroll.remaining > 1 else { continue }
-            scroll.scroller.follow(-5000)
-            await pause(1)
-            expect(scroll.remaining < 1, "page \(page.rawValue) défile jusqu'en bas")
-            save(host, "reglages-\(page.rawValue)-bas")
         }
+        motion.open(.module(.weather))
+        await pause(0.16)
+        photo([window], "ouverture")
+        await pause(0.7)
+        motion.isExpanded = true
+        await pause(0.5)
+        motion.scroll.scroller.jump(to: 400)
+        await pause(0.4)
+        photo([window], "defile")
+        motion.open(.general, row: "Quit MyNotch", isExpanded: true)
+        await pause(1.9)
+        photo([window], "ligne")
+        motion.isSearching = true
+        await pause(0.5)
+        photo([window], "recherche")
+        window.orderOut(nil)
+    }
+
+    static func checkSettingsSearch() async {
+        checkSearch()
+        let motion = SettingsMotion()
+        let (window, _) = await openSettings(motion)
+        await checkTargets(motion)
+        await checkPageShown(motion)
+        window.orderOut(nil)
+    }
+
+    /// Refermer puis ouvrir une autre page montre bien la nouvelle, pas la précédente.
+    private static func checkPageShown(_ motion: SettingsMotion) async {
+        let common = ["Color", "Details shown"]
+        for page in SettingsPage.allCases + SettingsPage.allCases.reversed() {
+            guard let entry = SettingsEntry.all.first(where: { $0.page == page && !common.contains($0.key) }) else {
+                expect(false, "réglage propre à \(page.id)")
+                continue
+            }
+            motion.open(page, row: entry.title, isExpanded: entry.isExtra)
+            await pause(0.55)
+            expect(motion.isTargetFound, "page \(page.id) bien affichée")
+            motion.close()
+            await pause(0.55)
+        }
+    }
+
+    static func checkSettings() async {
+        let motion = SettingsMotion()
+        let (window, host) = await openSettings(motion)
+        expect(!motion.isOpen && motion.reveal == 0, "réglages ouverts sur l'accueil")
+        save(host, "accueil")
+        checkMosaic(checkSize)
+        await checkResize(host, motion)
+
+        for page in SettingsPage.allCases {
+            if case .module(let module) = page { SettingsView.show(module) }
+            motion.open(page)
+            await pause(0.8)
+            expect(motion.isOpen && motion.reveal == 1 && motion.page == page, "page \(page.id) ouverte")
+            save(host, "page-\(page.id)")
+            motion.isExpanded = true
+            await pause(0.5)
+            let scroll = motion.scroll
+            if scroll.remaining > 1 {
+                scroll.scroller.follow(-9000)
+                await pause(1.1)
+                expect(scroll.remaining < 1, "page \(page.id) défile jusqu'en bas")
+            }
+            save(host, "page-\(page.id)-bas")
+            motion.close()
+            await pause(0.7)
+            expect(!motion.isOpen && motion.reveal == 0, "retour de \(page.id)")
+        }
+        await checkScroll(motion)
+        await checkBack(motion)
         window.orderOut(nil)
         await checkWindow()
     }
@@ -64,6 +129,7 @@ extension NotchSelfCheck {
             controller.showWindow()
             await pause(0.8)
             expect(window.isVisible && window.contentView is NSHostingView<SettingsView>, "fenêtre ouverte \(turn)")
+            expect(!controller.motion.isOpen, "fenêtre sur l'accueil \(turn)")
             if turn == 1, let frame = window.contentView?.superview { save(frame, "reglages-fenetre") }
             window.performClose(nil)
             await pause(0.3)
@@ -72,38 +138,30 @@ extension NotchSelfCheck {
         window.alphaValue = 1
     }
 
-    /// Un geste vertical va au défilement choisi, un geste horizontal reste au système.
-    private static func checkWheel(_ motion: SettingsMotion) {
-        let monitor = SettingsWheelMonitor.Coordinator()
-        func isTaken(dx: Int32, dy: Int32) -> Bool? {
-            CGEvent(
-                scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: dy, wheel2: dx, wheel3: 0
-            ).flatMap(NSEvent.init(cgEvent:)).map { monitor.handle($0, motion: motion) == nil }
+    /// Les tuiles remplissent la grille sans se toucher ni dépasser.
+    private static func checkMosaic(_ size: CGSize) {
+        for size in [size, CGSize(width: 820, height: 560)] {
+            let frames = SettingsPage.allCases.map { MosaicGrid.frame($0, in: size) }
+            let window = CGRect(origin: .zero, size: size)
+            expect(frames.allSatisfy { window.contains($0) && $0.width > 60 && $0.height > 40 }, "tuiles dans la fenêtre")
+            let overlaps = frames.enumerated().contains { index, frame in
+                frames.dropFirst(index + 1).contains { $0.insetBy(dx: 1, dy: 1).intersects(frame) }
+            }
+            expect(!overlaps, "tuiles sans chevauchement")
         }
-        expect(
-            isTaken(dx: 0, dy: -30) == (Defaults[.settingsSoftness] == .damped), "geste vertical bien aiguillé")
-        expect(isTaken(dx: -30, dy: 4) == false, "geste horizontal laissé au système")
     }
 
-    /// Changer la taille ou les onglets de l'encoche déplace aussi tout ce qui est sous l'aperçu.
-    private static func checkResize(_ host: NSView) async {
-        let panel = Defaults[.panelSize], bar = Defaults[.tabBarStyle]
-        for (index, choice) in [(PanelSize.large, TabBarStyle.bottom), (.compact, .icons)].enumerated() {
-            Defaults[.panelSize] = choice.0
-            Defaults[.tabBarStyle] = choice.1
-            await pause(0.8)
-            save(host, "reglages-taille-\(index)")
-        }
-        Defaults[.panelSize] = panel
-        Defaults[.tabBarStyle] = bar
-        await pause(0.8)
+    private static func event(dx: Int32, dy: Int32) -> NSEvent? {
+        CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: dy, wheel2: dx, wheel3: 0)
+            .flatMap(NSEvent.init(cgEvent:))
     }
 
-    private static func checkSections(_ motion: SettingsMotion, _ host: NSView) async {
-        let scroll = motion.scroll(.content)
+    /// Défilement amorti : progressif, sans jamais dépasser ni revenir.
+    private static func checkScroll(_ motion: SettingsMotion) async {
+        motion.open(.gestures, isExpanded: true)
+        await pause(0.9)
+        let scroll = motion.scroll
         expect(scroll.scroller.scrollView != nil, "défilement vertical trouvé")
-
-        // Défilement amorti : progressif, sans jamais dépasser ni revenir.
         scroll.scroller.follow(-300)
         var offsets: [CGFloat] = []
         for _ in 0..<50 {
@@ -114,27 +172,77 @@ extension NotchSelfCheck {
         expect(offsets.contains { $0 > 10 && $0 < 290 }, "défilement progressif")
         expect(abs(scroll.offset - 300) < 1, "défilement arrivé où le doigt l'a demandé")
         expect(zip(offsets, offsets.dropFirst()).allSatisfy { $0 <= $1 + 1 }, "défilement sans rebond")
-        save(host, "reglages-content-defile")
+        let monitor = SettingsWheelMonitor.Coordinator()
+        let isTaken = event(dx: 0, dy: -30).map { monitor.handle($0, motion: motion) == nil }
+        expect(isTaken == (Defaults[.settingsSoftness] == .damped), "geste vertical bien aiguillé")
+        motion.close()
+        await pause(0.7)
+        let onHome = event(dx: 0, dy: -30).map { monitor.handle($0, motion: motion) == nil }
+        expect(onHome == false, "accueil : rien à faire défiler")
+    }
 
-        let openHeight = NotchMetrics.openSize(
-            panel: Defaults[.panelSize],
-            closedHeight: getClosedNotchSize(screenUUID: NSScreen.main?.displayUUID).height
-        ).height
-        for module in NotchViews.enabled.reversed() {
-            BoringViewCoordinator.shared.currentView = module
-            motion.show(module, openHeight: openHeight, reduceMotion: false)
-            await pause(1)
-            expect(
-                BoringViewCoordinator.shared.currentView == module, "rubrique \(module.rawValue) gardée")
-            let top = (scroll.sectionTops[module] ?? 0) - scroll.offset
-            expect(top >= -1 && top < scroll.viewportHeight - 60, "rubrique \(module.rawValue) visible")
-            let preview = horizontalScrolls(in: host).last
-            let page = (preview?.contentView.bounds.minX ?? 0) / max(1, preview?.contentView.bounds.width ?? 1)
-            expect(
-                abs(page - CGFloat(NotchViews.enabled.firstIndex(of: module) ?? 0)) < 0.01,
-                "aperçu sur \(module.rawValue)")
-            save(host, "reglages-rubrique-\(module.rawValue)")
+    /// Deux doigts vers la droite : un petit geste revient en place, un grand referme.
+    private static func checkBack(_ motion: SettingsMotion) async {
+        motion.open(.closed)
+        await pause(0.8)
+        motion.drag(by: 60)
+        expect(motion.reveal < 1 && motion.reveal > 0.7, "la page suit les doigts")
+        motion.endDrag()
+        await pause(0.7)
+        expect(motion.isOpen && motion.reveal == 1, "petit geste : la page reste")
+        motion.drag(by: 200)
+        motion.endDrag()
+        await pause(0.7)
+        expect(!motion.isOpen && motion.reveal == 0, "grand geste : retour à l'accueil")
+        // Ouvrir et refermer dans la foulée ne laisse pas une page à moitié ouverte.
+        motion.open(.general)
+        motion.close()
+        await pause(0.8)
+        expect(!motion.isOpen && motion.reveal == 0, "ouverture annulée aussitôt")
+    }
+
+    private static func checkSearch() {
+        func first(_ query: String) -> String? { SettingsEntry.all.first { $0.matches(query) }?.key }
+        expect(first("batt") != nil && first("zzz") == nil, "recherche simple")
+        expect(first("ECRAN") != nil && first("ecran moniteur") != nil, "recherche sans accents ni majuscules")
+        expect(Set(SettingsEntry.all.map(\.id)).count == SettingsEntry.all.count, "réglages cherchés sans doublon")
+        expect(SettingsEntry.suggestions.count == 5, "suggestions trouvées")
+    }
+
+    /// Chaque réglage de la recherche existe dans sa page, et on y arrive.
+    private static func checkTargets(_ motion: SettingsMotion) async {
+        // Les mises à jour demandent Sparkle, absent de ce contrôle.
+        for entry in SettingsEntry.all where entry.key != "Software updates" {
+            motion.open(entry.page, row: entry.title, isExpanded: entry.isExtra)
+            for _ in 0..<20 where !motion.isTargetFound { await pause(0.05) }
+            expect(motion.isTargetFound, "recherche : \(entry.page.id) › \(entry.key)")
         }
+        motion.open(.general, row: "Quit MyNotch", isExpanded: true)
+        await pause(1.6)
+        expect(motion.scroll.offset > 100, "la page va à la ligne cherchée")
+        await pause(2.6)
+        expect(motion.target == nil, "la ligne cherchée s'éteint")
+        motion.close()
+        await pause(0.7)
+    }
+
+    /// Changer la taille ou les onglets de l'encoche déplace aussi tout ce qui est sous l'aperçu.
+    private static func checkResize(_ host: NSView, _ motion: SettingsMotion) async {
+        let panel = Defaults[.panelSize], bar = Defaults[.tabBarStyle]
+        for (index, choice) in [(PanelSize.large, TabBarStyle.bottom), (.compact, .icons)].enumerated() {
+            Defaults[.panelSize] = choice.0
+            Defaults[.tabBarStyle] = choice.1
+            await pause(0.6)
+            save(host, "taille-\(index)-accueil")
+            motion.open(.style)
+            await pause(0.8)
+            save(host, "taille-\(index)-page")
+            motion.close()
+            await pause(0.6)
+        }
+        Defaults[.panelSize] = panel
+        Defaults[.tabBarStyle] = bar
+        await pause(0.6)
     }
 
     /// Change vraiment de profil, puis remet tous les réglages comme avant.

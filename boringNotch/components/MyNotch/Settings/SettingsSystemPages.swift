@@ -21,38 +21,42 @@ struct AlertsPage: View {
     @State private var isAccessibilityAuthorized = false
 
     var body: some View {
-        SettingsToggle("Charger plugged or unplugged", key: .showPowerStatusNotifications)
-        SettingsToggle("Low battery", detail: "At 20 % then 10 %", key: .showLowBatteryNotice)
-        SettingsToggle("Bluetooth device connected", key: .showBluetoothNotice)
-        SettingsToggle("Timer finished", detail: "Timer and Pomodoro", key: .showTimerNotice)
-        SettingsToggle("Rain within the hour", key: .showRainNotice)
-        SettingsToggle("Upcoming event", detail: "With Join or Directions", key: .showEventNotice)
-        SettingsRow(title: "How long before") {
-            SlidingSegment(
-                items: [5, 10, 15, 30].map { SegmentOption($0, "\($0) min") }, selection: eventNoticeLead
-            ) { eventNoticeLead = $0 }
-        }
-        .disabled(!showEventNotice)
-        SettingsRow(title: "Volume and brightness", detail: "Replaces the macOS display") {
-            if isAccessibilityAuthorized {
-                Toggle("Volume and brightness", isOn: $hudReplacement).labelsHidden().toggleStyle(.switch)
-            } else {
-                NotchCapsuleButton(title: "Allow accessibility") {
-                    XPCHelperClient.shared.requestAccessibilityAuthorization()
+        SettingsCard {
+            SettingsToggle("Upcoming event", detail: "With Join or Directions", key: .showEventNotice)
+            SettingsRow(title: "How long before") {
+                SlidingSegment(
+                    items: [5, 10, 15, 30].map { SegmentOption($0, "\($0) min") }, selection: eventNoticeLead
+                ) { eventNoticeLead = $0 }
+            }
+            .disabled(!showEventNotice)
+            SettingsToggle("Timer finished", detail: "Timer and Pomodoro", key: .showTimerNotice)
+            SettingsToggle("Bluetooth device connected", key: .showBluetoothNotice)
+            SettingsToggle("Charger plugged or unplugged", key: .showPowerStatusNotifications)
+            SettingsToggle("Low battery", detail: "At 20 % then 10 %", key: .showLowBatteryNotice)
+            SettingsToggle("Rain within the hour", key: .showRainNotice)
+            SettingsRow(title: "Volume and brightness", detail: "Replaces the macOS display") {
+                if isAccessibilityAuthorized {
+                    Toggle("Volume and brightness", isOn: $hudReplacement).labelsHidden().toggleStyle(.switch)
+                } else {
+                    NotchCapsuleButton(title: "Allow accessibility") {
+                        XPCHelperClient.shared.requestAccessibilityAuthorization()
+                    }
                 }
             }
         }
-        Group {
-            SettingsTitle("Appearance")
-            SettingsToggle("Percentage, closed notch", key: .showClosedNotchHUDPercentage)
-            SettingsToggle("Show in the open notch", key: .showOpenNotchHUD)
-            SettingsToggle("Accent color", key: .systemEventIndicatorUseAccent)
-            SettingsMenu(title: "With the Option key", selection: $optionKeyAction) {
-                ForEach(OptionKeyAction.allCases) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
+        MoreOptions(count: 4) {
+            Group {
+                SettingsTitle("Volume and brightness")
+                SettingsToggle("Percentage, closed notch", key: .showClosedNotchHUDPercentage)
+                SettingsToggle("Show in the open notch", key: .showOpenNotchHUD)
+                SettingsToggle("Use the accent color", key: .systemEventIndicatorUseAccent)
+                SettingsMenu(title: "With the Option key", selection: $optionKeyAction) {
+                    ForEach(OptionKeyAction.allCases) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
+                }
             }
+            .disabled(!hudReplacement)
+            .opacity(hudReplacement ? 1 : 0.45)
         }
-        .disabled(!hudReplacement)
-        .opacity(hudReplacement ? 1 : 0.45)
         .task { isAccessibilityAuthorized = await XPCHelperClient.shared.isAccessibilityAuthorized() }
         .onAppear { XPCHelperClient.shared.startMonitoringAccessibilityAuthorization() }
         .onDisappear { XPCHelperClient.shared.stopMonitoringAccessibilityAuthorization() }
@@ -100,58 +104,60 @@ struct GeneralPage: View {
     }
 
     var body: some View {
-        LoginRow()
-        SettingsToggle("Menu bar icon", key: .menubarIcon)
+        SettingsCard {
+            LoginRow()
+            SettingsToggle("Menu bar icon", key: .menubarIcon)
 
-        SettingsTitle("Shortcuts")
-        SettingsRow(title: "Open or close the notch") { KeyboardShortcuts.Recorder(for: .toggleNotchOpen) }
-        SettingsRow(title: "Show the current track", detail: "Under the notch, for a few seconds") {
-            KeyboardShortcuts.Recorder(for: .toggleSneakPeek)
+            SettingsTitle("Shortcuts")
+            SettingsRow(title: "Open or close the notch") { KeyboardShortcuts.Recorder(for: .toggleNotchOpen) }
+            SettingsRow(title: "Show the current track", detail: "Under the notch, for a few seconds") {
+                KeyboardShortcuts.Recorder(for: .toggleSneakPeek)
+            }
+            if let updater { UpdaterSettingsView(updater: updater) }
+
+            SettingsTitle("About")
+            SettingsRow(title: "MyNotch", detail: "Based on Boring Notch by TheBoredTeam, GPL-3.0 license") {
+                Text(verbatim: appVersion).font(.system(size: 13)).foregroundStyle(NotchTheme.secondary)
+            }
         }
-
-        SettingsTitle("Displays")
-        SettingsSwitch(title: "On all displays", isOn: $showOnAllDisplays)
-            .onChange(of: showOnAllDisplays) {
-                NotificationCenter.default.post(name: .showOnAllDisplaysChanged, object: nil)
-            }
-        Group {
-            SettingsMenu(title: "Preferred display", selection: $coordinator.preferredScreenUUID) {
-                ForEach(screens, id: \.uuid) { Text(verbatim: $0.name).tag($0.uuid as String?) }
-            }
-            SettingsSwitch(title: "Follow the main display", isOn: $automaticallySwitchDisplay)
-                .onChange(of: automaticallySwitchDisplay) {
-                    NotificationCenter.default.post(name: .automaticallySwitchDisplayChanged, object: nil)
+        MoreOptions(count: 8) {
+            SettingsTitle("Displays")
+            SettingsSwitch(title: "On all displays", isOn: $showOnAllDisplays)
+                .onChange(of: showOnAllDisplays) {
+                    NotificationCenter.default.post(name: .showOnAllDisplaysChanged, object: nil)
                 }
-        }
-        .disabled(showOnAllDisplays)
-        .onReceive(
-            NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
-        ) { _ in screens = Self.currentScreens() }
-        SettingsToggle("On the lock screen", key: .showOnLockScreen)
-        SettingsToggle("Hide from screen recordings", key: .hideFromScreenRecording)
-
-        if let updater { UpdaterSettingsView(updater: updater) }
-
-        SettingsTitle("About")
-        SettingsRow(title: "MyNotch", detail: "Based on Boring Notch by TheBoredTeam, GPL-3.0 license") {
-            Text(verbatim: appVersion).font(.system(size: 13)).foregroundStyle(NotchTheme.secondary)
-        }
-        SettingsRow(title: "Source code and licenses") {
-            NotchCapsuleButton(title: "Open on GitHub") {
-                if let url = URL(string: "https://github.com/aloisbalaguer-spec/MyNotch") {
-                    NSWorkspace.shared.open(url)
+            Group {
+                SettingsMenu(title: "Preferred display", selection: $coordinator.preferredScreenUUID) {
+                    ForEach(screens, id: \.uuid) { Text(verbatim: $0.name).tag($0.uuid as String?) }
                 }
+                SettingsSwitch(title: "Follow the main display", isOn: $automaticallySwitchDisplay)
+                    .onChange(of: automaticallySwitchDisplay) {
+                        NotificationCenter.default.post(name: .automaticallySwitchDisplayChanged, object: nil)
+                    }
             }
-        }
-        SettingsRow(title: "Original project") {
-            NotchCapsuleButton(title: "Open on GitHub") {
-                if let url = URL(string: "https://github.com/TheBoredTeam/boring.notch") {
-                    NSWorkspace.shared.open(url)
+            .disabled(showOnAllDisplays)
+            .onReceive(
+                NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+            ) { _ in screens = Self.currentScreens() }
+            SettingsToggle("On the lock screen", key: .showOnLockScreen)
+            SettingsToggle("Hide from screen recordings", key: .hideFromScreenRecording)
+            SettingsRow(title: "Source code and licenses") {
+                NotchCapsuleButton(title: "Open on GitHub") {
+                    if let url = URL(string: "https://github.com/aloisbalaguer-spec/MyNotch") {
+                        NSWorkspace.shared.open(url)
+                    }
                 }
             }
-        }
-        SettingsRow(title: "Quit MyNotch") {
-            NotchCapsuleButton(title: "Quit") { NSApp.terminate(nil) }
+            SettingsRow(title: "Original project") {
+                NotchCapsuleButton(title: "Open on GitHub") {
+                    if let url = URL(string: "https://github.com/TheBoredTeam/boring.notch") {
+                        NSWorkspace.shared.open(url)
+                    }
+                }
+            }
+            SettingsRow(title: "Quit MyNotch") {
+                NotchCapsuleButton(title: "Quit") { NSApp.terminate(nil) }
+            }
         }
     }
 }

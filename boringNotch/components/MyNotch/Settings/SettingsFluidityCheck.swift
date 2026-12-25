@@ -2,7 +2,7 @@
 //  SettingsFluidityCheck.swift
 //  MyNotch
 //
-//  Mesure la fluidité des changements d'onglet des réglages (Debug seulement) :
+//  Mesure la fluidité des réglages (Debug seulement) :
 //  `--notch-check --part fluidity`, à lancer seul.
 //
 
@@ -15,6 +15,9 @@ import SwiftUI
 private final class FrameMeter {
     private var observer: CFRunLoopObserver?
     private var wake: CFTimeInterval?
+    private var work: UInt64 = 0
+    /// Temps de calcul seul : le reste d'une image longue est de l'attente (écran, carte graphique).
+    private static var cpu: UInt64 { clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) }
     private(set) var busy: [Double] = []
     private(set) var late: [String] = []
     private var origin: CFTimeInterval = 0
@@ -30,11 +33,14 @@ private final class FrameMeter {
                 guard let self else { return }
                 if activity == .afterWaiting {
                     self.wake = CACurrentMediaTime()
+                    self.work = Self.cpu
                 } else if let wake = self.wake {
                     let duration = (CACurrentMediaTime() - wake) * 1000
                     self.busy.append(duration)
                     if duration > 1000.0 / 60 {
-                        self.late.append(String(format: "%.1f ms à %.2f s", duration, wake - self.origin))
+                        self.late.append(String(
+                            format: "%.1f ms dont %.1f de calcul, à %.2f s", duration,
+                            Double(Self.cpu - self.work) / 1_000_000, wake - self.origin))
                     }
                     self.wake = nil
                 }
@@ -71,78 +77,49 @@ extension NotchSelfCheck {
         await measure("repos") { await pause(1) }
         // Deux tours : le premier paie les mises en place, le second doit être parfait.
         for turn in 1...2 {
-            await measure("clic voisin \(turn)") {
-                for page in [SettingsPage.panel, .closed, .panel, .content] { motion.page = page; await pause(0.7) }
+            for page in [SettingsPage.style, .module(.music), .module(.weather), .closed, .alerts, .general] {
+                await measure("ouvrir \(page.id) \(turn)") { motion.open(page); await pause(0.7) }
+                await measure("refermer \(page.id) \(turn)") { motion.close(); await pause(0.7) }
             }
-            await measure("clic éloigné \(turn)") {
-                for page in [SettingsPage.general, .tabs, .general, .content] { motion.page = page; await pause(0.7) }
+            await measure("deux doigts \(turn)") {
+                motion.open(.closed)
+                await pause(0.7)
+                for _ in 0..<60 { motion.drag(by: 2); await pause(1.0 / 60) }
+                motion.endDrag()
+                await pause(0.7)
             }
-            await measure("deux doigts \(turn)") { await swipe(host) }
-        }
-        await checkFlight(motion, from: .tabs, to: .general)
-        await checkFlight(motion, from: .general, to: .content)
-        await checkFlight(motion, from: .content, to: .panel)
-        // Trois clics très rapides : on finit bien sur le dernier.
-        for page in [SettingsPage.general, .tabs, .alerts] { motion.page = page; await pause(0.08) }
-        await pause(1.6)
-        let alerts = CGFloat(SettingsPage.allCases.firstIndex(of: .alerts) ?? 0)
-        expect(motion.page == .alerts && motion.progress.value == alerts, "clics rapides : dernier onglet atteint")
-        motion.page = .tabs
-        await pause(0.8)
-        motion.page = .general
-        await pause(0.06)
-        save(host, "trajet")
-        await pause(0.8)
-
-        // Aperçu réduit sur une page : il l'est encore en arrivant sur les autres.
-        motion.page = .content
-        await pause(0.8)
-        motion.scroll(.content).scroller.jump(to: 400)
-        await pause(0.2)
-        let height = motion.stage(for: .content, openHeight: motion.openHeight, shrinks: true).height
-        for page in [SettingsPage.closed, .profiles, .general, .content] {
-            motion.page = page
+            motion.open(.gestures)
+            await pause(0.8)
+            await measure("plus d'options \(turn)") {
+                withAnimation(.easeInOut(duration: 0.42)) { motion.isExpanded = true }
+                await pause(0.7)
+            }
+            await measure("défilement \(turn)") {
+                for direction in [-40.0, 40] {
+                    for _ in 0..<30 { motion.scroll.scroller.follow(direction); await pause(1.0 / 60) }
+                    await pause(0.5)
+                }
+            }
+            motion.close()
             await pause(0.7)
-            let other = motion.stage(for: page, openHeight: motion.openHeight, shrinks: true).height
-            expect(abs(other - height) < 1, "en-tête fixe en arrivant sur \(page.rawValue)")
-            if page == .closed { save(host, "reduit-closed") }
         }
-        expect(abs(motion.scroll(.content).offset - 400) < 1, "page quittée retrouvée au même endroit")
+        await checkReveal(motion, host)
         window.orderOut(nil)
     }
 
-    /// Le mouvement : toujours vers l'avant, sans saut au départ, et sans passer par les autres pages.
-    private static func checkFlight(_ motion: SettingsMotion, from: SettingsPage, to: SettingsPage) async {
-        motion.page = from
+    /// Le mouvement : toujours vers l'avant, puis toujours vers l'arrière.
+    private static func checkReveal(_ motion: SettingsMotion, _ host: NSView) async {
+        motion.open(.module(.weather))
+        await pause(0.13)
+        save(host, "ouverture")
         await pause(0.8)
-        let pages = SettingsPage.allCases
-        let start = CGFloat(pages.firstIndex(of: from) ?? 0), end = CGFloat(pages.firstIndex(of: to) ?? 0)
-        var path: [CGFloat] = [], seen: Set<Int> = []
-        motion.page = to
-        for _ in 0..<80 {
-            await pause(1.0 / 120)
-            path.append((motion.progress.value - start) / (end - start))
-            seen.insert(motion.progress.nearest)
-        }
-        let moving = path.filter { $0 > 0 && $0 < 1 }
-        print("trajet \(from.rawValue) → \(to.rawValue) :", moving.map { String(format: "%.2f", $0) }.joined(separator: " "))
-        expect(zip(path, path.dropFirst()).allSatisfy { $0 <= $1 + 0.001 }, "trajet \(to.rawValue) sans retour en arrière")
-        expect(path.last == 1, "trajet \(to.rawValue) arrivé")
-        expect(seen.isSubset(of: [Int(start), Int(end)]), "trajet \(to.rawValue) direct")
-    }
-
-    /// Déplace les pages comme un doigt : une position par image, d'un bord à l'autre et retour.
-    private static func swipe(_ host: NSView) async {
-        guard let scroll = horizontalScrolls(in: host).max(by: { $0.frame.width < $1.frame.width }) else {
-            return expect(false, "défilement des pages trouvé")
-        }
-        let width = scroll.contentView.bounds.width, start = scroll.contentView.bounds.minX
-        for step in 0...240 {
-            let phase = sin(Double(step) / 240 * 2 * .pi)
-            scroll.contentView.scroll(to: CGPoint(x: max(0, start + width * phase), y: 0))
-            scroll.reflectScrolledClipView(scroll.contentView)
-            await pause(1.0 / 60)
-        }
+        expect(motion.reveal == 1, "page ouverte")
+        // Trois ouvertures très rapides : on finit bien sur la dernière.
+        for page in [SettingsPage.general, .style, .alerts] { motion.open(page); await pause(0.08) }
+        await pause(0.8)
+        expect(motion.page == .alerts && motion.isOpen && motion.reveal == 1, "ouvertures rapides : dernière page")
+        motion.close()
+        await pause(0.7)
     }
 
     private static func measure(_ name: String, _ action: () async -> Void) async {
