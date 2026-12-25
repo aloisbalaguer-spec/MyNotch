@@ -7,6 +7,7 @@
 
 import Foundation
 import UniformTypeIdentifiers
+import QuickLook
 import SwiftUI
 import QuickLookUI
 import AppKit
