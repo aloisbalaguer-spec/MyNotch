@@ -6,6 +6,7 @@
 //
 
 #if DEBUG
+import CoreLocation
 import Defaults
 import Foundation
 
@@ -213,6 +214,31 @@ extension NotchSelfCheck {
         await pause(1.6)
         expect(BoringViewCoordinator.shared.currentView == .weather, "réglages ouverts sur la météo")
         SettingsWindowController.shared.close()
+
+        // macOS ne donne jamais la position : la dernière connue suffit, et rien ne reste en chargement.
+        Defaults[.weatherFollowsLocation] = true
+        let silent = WeatherManager(locate: {
+            try await Task.sleep(for: .seconds(3600))
+            throw CLError(.locationUnknown)
+        })
+        await silent.refresh()
+        expect(silent.report != nil && !silent.isLoading, "position sans réponse : météo affichée quand même")
+        // La position répond après : la météo suit.
+        let moved = WeatherManager(locate: {
+            try await Task.sleep(for: .seconds(1))
+            return CLLocationCoordinate2D(latitude: 43.3, longitude: 5.37)
+        })
+        await moved.refresh()
+        let isShownFirst = moved.report != nil && Defaults[.weatherPlace] == other
+        for _ in 0..<60 where Defaults[.weatherPlace] == other || moved.isLoading { await pause(0.1) }
+        expect(
+            isShownFirst && Defaults[.weatherPlace]?.latitude == 43.3 && moved.report != nil,
+            "position reçue ensuite : lieu mis à jour")
+        // Aucun lieu connu et position en échec : pas de chargement sans fin.
+        Defaults[.weatherPlace] = nil
+        let lost = WeatherManager(locate: { throw CLError(.locationUnknown) })
+        await lost.refresh()
+        expect(!lost.isLoading && lost.report == nil && lost.problem == nil, "position introuvable : choix d'une ville proposé")
 
         weather.forgetPlace()
         expect(weather.report == nil && !weather.hasPlace, "lieu oublié")

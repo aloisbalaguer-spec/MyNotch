@@ -236,6 +236,8 @@ final class WeatherManager {
     @ObservationIgnored private var attemptedAt = Date.distantPast
     @ObservationIgnored private var loop: Task<Void, Never>?
     @ObservationIgnored private let locator = Locator()
+    @ObservationIgnored private let locate: (() async throws -> CLLocationCoordinate2D)?
+    @ObservationIgnored private var isLocating = false
     @ObservationIgnored private let logger = Logger(subsystem: bundleIdentifier, category: "météo")
     @ObservationIgnored private let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
@@ -243,10 +245,13 @@ final class WeatherManager {
         return URLSession(configuration: configuration)
     }()
 
+    /// `locate` : fausse position pour les contrôles.
+    init(locate: (() async throws -> CLLocationCoordinate2D)? = nil) { self.locate = locate }
+
     var hasPlace: Bool { Defaults[.weatherPlace] != nil }
 
     private var isNeeded: Bool {
-        hasPlace
+        (hasPlace || Defaults[.weatherFollowsLocation])
             && (Defaults[.showWeather]
                 || [Defaults[.closedLeftSlot], Defaults[.closedRightSlot]].contains(.weather))
     }
@@ -279,28 +284,49 @@ final class WeatherManager {
         await refresh()
     }
 
-    func refresh() async {
+    /// La dernière position connue sert tout de suite ; la nouvelle arrive derrière, si macOS répond.
+    func refresh(waitsForLocation: Bool = false) async {
         guard !isLoading else { return }
         isLoading = true
         attemptedAt = Date()
         defer { isLoading = false }
-        if Defaults[.weatherFollowsLocation] { await updateLocation() }
-        guard let place = Defaults[.weatherPlace] else { return }
-        do {
-            let json = try await fetch(Self.forecastURL(for: place))
-            let loaded = try WeatherReport(json: json)
-            // Le lieu a pu changer pendant le chargement.
-            guard place == Defaults[.weatherPlace] else {
-                isLoading = false
-                return await refresh()
+        if Defaults[.weatherFollowsLocation] {
+            if waitsForLocation || !hasPlace {
+                await updateLocation()
+            } else {
+                Task { await followLocation() }
             }
-            report = loaded
-            updateRain()
-            loadedAt = Date()
-            problem = nil
-        } catch {
-            logger.error("Météo indisponible : \(error.localizedDescription)")
-            problem = .unreachable
+        }
+        await load()
+    }
+
+    private func followLocation() async {
+        let before = Defaults[.weatherPlace]
+        await updateLocation()
+        // Un chargement en cours reprend lui-même le nouveau lieu.
+        guard Defaults[.weatherPlace] != before, !isLoading else { return }
+        isLoading = true
+        defer { isLoading = false }
+        await load()
+    }
+
+    private func load() async {
+        while let place = Defaults[.weatherPlace] {
+            do {
+                let json = try await fetch(Self.forecastURL(for: place))
+                let loaded = try WeatherReport(json: json)
+                // Le lieu a pu changer pendant le chargement.
+                guard place == Defaults[.weatherPlace] else { continue }
+                report = loaded
+                updateRain()
+                loadedAt = Date()
+                if problem == .unreachable { problem = nil }
+            } catch {
+                guard place == Defaults[.weatherPlace] else { continue }
+                logger.error("Météo indisponible : \(error.localizedDescription)")
+                problem = .unreachable
+            }
+            return
         }
     }
 
@@ -310,6 +336,7 @@ final class WeatherManager {
         Defaults[.weatherFollowsLocation] = false
         Defaults[.weatherPlace] = place
         report = nil
+        problem = nil
         loadedAt = .distantPast
         // Une demande de position restée sans réponse ne doit pas bloquer la ville choisie.
         locator.cancel()
@@ -320,7 +347,7 @@ final class WeatherManager {
         Defaults[.weatherFollowsLocation] = true
         report = nil
         loadedAt = .distantPast
-        await refresh()
+        await refresh(waitsForLocation: true)
     }
 
     func forgetPlace() {
@@ -331,8 +358,11 @@ final class WeatherManager {
     }
 
     private func updateLocation() async {
+        guard !isLocating else { return }
+        isLocating = true
+        defer { isLocating = false }
         do {
-            let found = try await locator.locate()
+            let found = if let locate { try await locate() } else { try await locator.locate() }
             guard Defaults[.weatherFollowsLocation] else { return }
             let place = Self.rounded(name: "", found.latitude, found.longitude)
             if place != Defaults[.weatherPlace] { Defaults[.weatherPlace] = place }
@@ -340,8 +370,8 @@ final class WeatherManager {
         } catch {
             guard Defaults[.weatherFollowsLocation] else { return }
             logger.error("Position indisponible : \(error.localizedDescription)")
-            // La dernière position connue reste utilisable.
-            problem = .locationDenied
+            // La dernière position connue reste utilisable. Sans réponse n'est pas un refus.
+            if (error as? CLError)?.code == .denied { problem = .locationDenied }
         }
     }
 
@@ -434,6 +464,9 @@ final class CitySearch {
 private final class Locator: NSObject, @preconcurrency CLLocationManagerDelegate {
     private let manager = CLLocationManager()
     private var continuation: CheckedContinuation<CLLocationCoordinate2D, Error>?
+    private var limit: Task<Void, Never>?
+    /// macOS peut ne jamais répondre ; la première fois, il faut laisser le temps de lire sa question.
+    private static let answerTime: Duration = .seconds(10), questionTime: Duration = .seconds(60)
 
     override init() {
         super.init()
@@ -445,6 +478,11 @@ private final class Locator: NSObject, @preconcurrency CLLocationManagerDelegate
         guard continuation == nil else { throw CLError(.locationUnknown) }
         return try await withCheckedThrowingContinuation { continuation in
             self.continuation = continuation
+            let time = manager.authorizationStatus == .notDetermined ? Self.questionTime : Self.answerTime
+            limit = Task { [weak self] in
+                try? await Task.sleep(for: time)
+                if !Task.isCancelled { self?.finish(.failure(CLError(.locationUnknown))) }
+            }
             switch manager.authorizationStatus {
             case .notDetermined: manager.requestWhenInUseAuthorization()
             case .denied, .restricted: finish(.failure(CLError(.denied)))
@@ -456,6 +494,8 @@ private final class Locator: NSObject, @preconcurrency CLLocationManagerDelegate
     func cancel() { finish(.failure(CancellationError())) }
 
     private func finish(_ result: Result<CLLocationCoordinate2D, Error>) {
+        limit?.cancel()
+        limit = nil
         continuation?.resume(with: result)
         continuation = nil
     }
