@@ -24,9 +24,12 @@ enum MosaicGrid {
         case .closed: return (0, 4, 4, 2)
         case .alerts: return (4, 4, 4, 2)
         case .tabBar: return (0, 6, 2, 2)
-        case .module(.bluetooth): return (2, 6, 2, 2)
-        case .module(.shelf): return (4, 6, 1, 2)
-        case .module(.apps): return (5, 6, 1, 2)
+        case .module(.bluetooth): return (2, 6, 2, 1)
+        case .module(.mac): return (2, 7, 2, 1)
+        case .module(.shelf): return (4, 6, 1, 1)
+        case .module(.apps): return (5, 6, 1, 1)
+        case .module(.notes): return (4, 7, 1, 1)
+        case .module(.clipboard): return (5, 7, 1, 1)
         case .header: return (6, 6, 1, 1)
         case .gestures: return (7, 6, 1, 1)
         case .profiles: return (6, 7, 1, 1)
@@ -76,8 +79,12 @@ struct SettingsMosaic: View {
             LargeTile(page: page) { AlertsTile() }
         case .tabBar:
             LargeTile(page: page) { TabBarTile(modules: modules) }
-        case .module(.shelf), .module(.apps), .header, .gestures, .profiles, .general:
+        case .module(let module) where [.shelf, .apps, .notes, .clipboard].contains(module):
+            SmallTile(page: page, isDimmed: !modules.contains(module))
+        case .header, .gestures, .profiles, .general:
             SmallTile(page: page)
+        case .module(let module) where [.bluetooth, .mac].contains(module):
+            WideTile(page: page, isDimmed: !modules.contains(module))
         case .module(let module):
             LargeTile(page: page, isDimmed: !modules.contains(module)) { ModuleTile(module: module) }
         }
@@ -121,8 +128,30 @@ private struct LargeTile<Content: View>: View {
     }
 }
 
+/// Une ligne : l'icône, le nom et une valeur.
+private struct WideTile: View {
+    let page: SettingsPage
+    var isDimmed = false
+    private let bluetooth = BluetoothManager.shared
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: page.icon).font(.system(size: 16, weight: .semibold)).frame(width: 24)
+            Text(page.label).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+            Spacer(minLength: 0)
+            if page == .module(.bluetooth), let level = bluetooth.devices.first?.level {
+                Text(verbatim: "\(level) %").font(.system(size: 13, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(NotchTheme.secondary)
+            }
+        }
+        .padding(.horizontal, 15)
+        .opacity(isDimmed ? 0.45 : 1)
+    }
+}
+
 private struct SmallTile: View {
     let page: SettingsPage
+    var isDimmed = false
 
     private var label: LocalizedStringKey { page == .header ? "Battery" : page.label }
 
@@ -132,6 +161,7 @@ private struct SmallTile: View {
             Text(label).font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
         }
         .padding(.horizontal, 6)
+        .opacity(isDimmed ? 0.45 : 1)
     }
 }
 
@@ -213,8 +243,7 @@ private struct ModuleTile: View {
         case .weather: WeatherTile()
         case .timer, .stopwatch: TimerTile()
         case .calendar: CalendarTile()
-        case .bluetooth: BluetoothTile()
-        case .shelf, .apps: EmptyView()
+        case .bluetooth, .shelf, .apps, .notes, .clipboard, .mac: EmptyView()
         }
     }
 }
@@ -294,21 +323,6 @@ private struct CalendarTile: View {
                 Text(timeline.date, format: .dateTime.weekday(.abbreviated)).textCase(.uppercase)
                     .font(.system(size: 12, weight: .bold)).foregroundStyle(NotchTheme.negative)
                 Text(timeline.date, format: .dateTime.day()).font(.system(size: 31, weight: .bold))
-            }
-        }
-        .tileCorner()
-    }
-}
-
-private struct BluetoothTile: View {
-    private let bluetooth = BluetoothManager.shared
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: bluetooth.devices.first?.icon ?? NotchViews.bluetooth.icon)
-                .font(.system(size: 21, weight: .medium))
-            if let level = bluetooth.devices.first?.level {
-                Text(verbatim: "\(level) %").font(.system(size: 14, weight: .semibold).monospacedDigit())
             }
         }
         .tileCorner()

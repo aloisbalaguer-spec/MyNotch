@@ -78,7 +78,7 @@ final class Welcome {
             self.host = nil
             host.close()
         }
-        releaseKeyboard()
+        NotchKeyboard.release()
     }
 
     static var sources: [MediaControllerType] {
@@ -101,8 +101,7 @@ final class Welcome {
 
     /// Entrée continue, et le nom de la ville s'écrit sans cliquer d'abord dans le champ.
     private func takeKeyboard() {
-        let windows = NSApp.windows.filter { $0 is BoringNotchSkyLightWindow && $0.isVisible }
-        (windows.first { $0.screen?.displayUUID == host?.screenUUID } ?? windows.first)?.makeKey()
+        NotchKeyboard.take(screenUUID: host?.screenUUID)
     }
 
     /// Un changement d'écran remet l'encoche à sa taille fermée.
@@ -112,14 +111,6 @@ final class Welcome {
         guard source != Defaults[.mediaController] else { return }
         Defaults[.mediaController] = source
         NotificationCenter.default.post(name: .mediaControllerChanged, object: nil)
-    }
-
-    /// Rend le clavier à l'app de devant : l'encoche ne le prend que pendant l'accueil.
-    private func releaseKeyboard() {
-        for window in NSApp.windows where window is BoringNotchSkyLightWindow && window.isKeyWindow {
-            window.orderOut(nil)
-            window.orderFrontRegardless()
-        }
     }
 }
 

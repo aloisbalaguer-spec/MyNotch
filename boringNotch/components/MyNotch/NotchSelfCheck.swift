@@ -27,15 +27,18 @@ enum NotchSelfCheck {
             checkReports()
             checkLayouts()
             checkNotices()
+            checkNewRules()
             if runs("notch") { await checkNotch() }
             if runs("welcome") { await checkWelcome() }
             if runs("fluidity") { await checkFluidity() }
             if runs("settings") { await checkSettings() }
             if runs("search") { await checkSettingsSearch() }
             if runs("photos") { await photographSettings() }
+            if runs("extras") { await checkExtras() }
             // Avec des réglages passés en argument, ils masqueraient ceux des profils.
             if runs("services") {
                 await checkProfiles()
+                checkSchedule()
                 await checkServices()
             }
             print(failures == 0 ? "CHECK OK" : "CHECK ECHEC \(failures)")
@@ -44,7 +47,7 @@ enum NotchSelfCheck {
         }
     }
 
-    /// `--part notch|welcome|fluidity|settings|search|photos|services` : une seule partie, pour les lancer en même temps.
+    /// `--part notch|welcome|fluidity|settings|search|photos|extras|services` : une seule partie, pour les lancer en même temps.
     private static func runs(_ part: String) -> Bool {
         let arguments = CommandLine.arguments
         guard let index = arguments.firstIndex(of: "--part"), index + 1 < arguments.count else { return true }
@@ -75,11 +78,11 @@ enum NotchSelfCheck {
 
         expect(
             NotchViews.normalized([.shelf, .shelf])
-                == [.shelf, .music, .calendar, .timer, .stopwatch, .weather, .bluetooth, .apps],
+                == [.shelf, .music, .calendar, .timer, .stopwatch, .weather, .bluetooth, .apps, .notes, .clipboard, .mac],
             "ordre complété et sans doublon")
         expect(
             NotchViews.available(order: [.shelf, .calendar], tools: .withPomodoro)
-                == [.shelf, .calendar, .music, .timer, .weather, .bluetooth, .apps],
+                == [.shelf, .calendar, .music, .timer, .weather, .bluetooth, .apps, .notes, .clipboard, .mac],
             "ordre choisi respecté, chrono dans l'onglet Temps")
         expect(
             NotchViews.available(order: [], tools: .separate).contains(.stopwatch), "chrono séparé si demandé")
@@ -102,9 +105,9 @@ enum NotchSelfCheck {
     private static func checkNotch() async {
         let vm = BoringViewModel(screenUUID: NSScreen.main?.displayUUID)
         vm.hideOnClosed = false
-        let window = NSWindow(
+        let window = BoringNotchSkyLightWindow(
             contentRect: CGRect(origin: CGPoint(x: -4000, y: -4000), size: windowSize),
-            styleMask: .borderless, backing: .buffered, defer: false)
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         window.backgroundColor = .clear
         let host = NSHostingView(rootView: ContentView().environmentObject(vm))
         window.contentView = host
@@ -203,7 +206,7 @@ enum NotchSelfCheck {
         clock.togglePomodoro()
         WeatherManager.shared.useSample()
         BluetoothManager.shared.update(BluetoothDevice.samples)
-        for module in [NotchViews.music, .timer, .stopwatch, .weather, .bluetooth, .apps]
+        for module in [NotchViews.music, .timer, .stopwatch, .weather, .bluetooth, .apps, .notes, .clipboard, .mac]
         where NotchViews.enabled.contains(module) {
             BoringViewCoordinator.shared.currentView = module
             if module == .music { sampleMusic() }
@@ -306,16 +309,7 @@ enum NotchSelfCheck {
 
     /// Photo de nos propres fenêtres telles que macOS les compose : la seule façon de voir le vrai verre.
     static func photo(_ windows: [NSWindow], _ name: String) {
-        typealias Shot = @convention(c) (CGRect, CFArray, UInt32) -> Unmanaged<CGImage>?
-        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImageFromArray") else {
-            return expect(false, "photo \(name)")
-        }
-        let ids = windows.reversed().map { UnsafeRawPointer(bitPattern: UInt($0.windowNumber)) }
-        guard let list = ids.withUnsafeBufferPointer({
-            CFArrayCreate(nil, UnsafeMutablePointer(mutating: $0.baseAddress), $0.count, nil)
-        }), let image = unsafeBitCast(symbol, to: Shot.self)(.null, list, 0)?.takeRetainedValue() else {
-            return expect(false, "photo \(name)")
-        }
+        guard let image = snapshot(windows) else { return expect(false, "photo \(name)") }
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(
             "notch-\(ProcessInfo.processInfo.processIdentifier)-\(name).png")
         do {
@@ -324,6 +318,15 @@ enum NotchSelfCheck {
         } catch {
             expect(false, "photo \(name) : \(error.localizedDescription)")
         }
+    }
+
+    static func snapshot(_ windows: [NSWindow]) -> CGImage? {
+        typealias Shot = @convention(c) (CGRect, CFArray, UInt32) -> Unmanaged<CGImage>?
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImageFromArray") else { return nil }
+        let ids = windows.reversed().map { UnsafeRawPointer(bitPattern: UInt($0.windowNumber)) }
+        return ids.withUnsafeBufferPointer {
+            CFArrayCreate(nil, UnsafeMutablePointer(mutating: $0.baseAddress), $0.count, nil)
+        }.flatMap { unsafeBitCast(symbol, to: Shot.self)(.null, $0, 0)?.takeRetainedValue() }
     }
 
     /// Cinq images de couleur, écrites dans le dossier temporaire de l'app.

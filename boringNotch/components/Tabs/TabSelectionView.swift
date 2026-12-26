@@ -12,15 +12,21 @@ import SwiftUI
 struct TabSelectionView: View {
     let modules: [NotchViews]
     let progress: PagerProgress
+    let cellWidth: CGFloat
     @Binding var selection: NotchViews
 
     @State private var frames: [NotchViews: CGRect] = [:]
     private let space = "notchTabs"
 
+    /// Beaucoup d'onglets : ils se serrent pour ne pas passer sous l'encoche physique.
+    static func cellWidth(count: Int, room: CGFloat) -> CGFloat {
+        min(30, max(15, (room - 6) / CGFloat(max(1, count)) - 2))
+    }
+
     var body: some View {
         HStack(spacing: 2) {
             ForEach(Array(modules.enumerated()), id: \.element) { index, module in
-                TabItem(module: module, index: index, progress: progress) { selection = module }
+                TabItem(module: module, index: index, width: cellWidth, progress: progress) { selection = module }
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(space)) } action: {
                         frames[module] = $0
                     }
@@ -32,7 +38,7 @@ struct TabSelectionView: View {
                 pill
                 // Icône foncée découpée à la forme de la pastille : elle suit le doigt au pixel près.
                 HStack(spacing: 2) {
-                    ForEach(modules) { TabLabel(module: $0, color: NotchTheme.onAccent) }
+                    ForEach(modules) { TabLabel(module: $0, width: cellWidth, color: NotchTheme.onAccent) }
                 }
                 .fixedSize()
                 .mask(alignment: .topLeading) { pill }
@@ -48,13 +54,14 @@ struct TabSelectionView: View {
 
 private struct TabLabel: View {
     let module: NotchViews
+    let width: CGFloat
     let color: Color
 
     var body: some View {
         Image(systemName: module.icon)
-            .font(.system(size: 12, weight: .semibold))
+            .font(.system(size: width < 20 ? 10 : 12, weight: .semibold))
             .foregroundStyle(color)
-            .frame(width: 30, height: 24)
+            .frame(width: width, height: 24)
             .contentShape(Rectangle())
     }
 }
@@ -62,11 +69,12 @@ private struct TabLabel: View {
 private struct TabItem: View {
     let module: NotchViews
     let index: Int
+    let width: CGFloat
     let progress: PagerProgress
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) { TabLabel(module: module, color: NotchTheme.secondary) }
+        Button(action: action) { TabLabel(module: module, width: width, color: NotchTheme.secondary) }
             .buttonStyle(.plain)
             .accessibilityLabel(Text(module.label))
             .accessibilityAddTraits(progress.nearest == index ? .isSelected : [])

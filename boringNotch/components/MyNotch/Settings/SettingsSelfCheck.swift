@@ -219,7 +219,16 @@ extension NotchSelfCheck {
         }
         motion.open(.general, row: "Quit MyNotch", isExpanded: true)
         await pause(1.6)
+        let expected = motion.scroll.offset
         expect(motion.scroll.offset > 100, "la page va à la ligne cherchée")
+        // Une recherche lancée depuis une autre ligne, encore éclairée, arrive au même endroit.
+        for entry in SettingsEntry.all.filter({ $0.key != "Software updates" && $0.key != "Quit MyNotch" }).suffix(5) {
+            motion.open(entry.page, row: entry.title, isExpanded: entry.isExtra)
+            await pause(0.5)
+            motion.open(.general, row: "Quit MyNotch", isExpanded: true)
+            await pause(1.7)
+            expect(abs(motion.scroll.offset - expected) < 2, "même arrivée depuis \(entry.page.id)")
+        }
         await pause(2.6)
         expect(motion.target == nil, "la ligne cherchée s'éteint")
         motion.close()

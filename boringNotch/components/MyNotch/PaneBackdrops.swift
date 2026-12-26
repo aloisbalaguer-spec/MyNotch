@@ -14,10 +14,13 @@ struct PaneBackdrops: View {
 
     var body: some View {
         ZStack {
+            // Donne sa taille au fond même quand aucune page n'a de décor.
+            Color.clear
             layer(.music) { _ in MusicBackdrop() }
             layer(.weather) { WeatherBackdrop(isActive: $0) }
         }
         .overlay { Self.fade }
+        .overlay { layer(.mac) { MacBackdrop(isActive: $0) } }
         .overlay { AppWave() }
         .allowsHitTesting(false)
     }

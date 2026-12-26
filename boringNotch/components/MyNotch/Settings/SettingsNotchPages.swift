@@ -296,6 +296,7 @@ struct ProfilesPage: View {
     @Default(.activeProfileID) private var activeProfileID
 
     var body: some View {
+        SettingsCard { ProfileScheduleSection() }
         SettingsCard {
             ForEach(profiles) { profile in
                 ProfileRow(profile: profile, isActive: profile.id == activeProfileID)

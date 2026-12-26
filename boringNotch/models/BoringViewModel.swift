@@ -31,6 +31,9 @@ class BoringViewModel: NSObject, ObservableObject {
     @Published var edgeAutoOpenActive: Bool = false
     @Published var isHoveringCalendar: Bool = false
     @Published var isBatteryPopoverActive: Bool = false
+    @Published var isEditingNote: Bool = false
+    /// L'encoche reste ouverte même si la souris la quitte.
+    var isHeldOpen: Bool { isBatteryPopoverActive || isEditingNote }
 
     @Published var screenUUID: String?
 
@@ -233,6 +236,10 @@ class BoringViewModel: NSObject, ObservableObject {
         self.closedNotchSize = self.notchSize
         self.notchState = .closed
         self.isBatteryPopoverActive = false
+        if isEditingNote {
+            isEditingNote = false
+            NotchKeyboard.release()
+        }
         self.coordinator.sneakPeek.show = false
         self.edgeAutoOpenActive = false
     }

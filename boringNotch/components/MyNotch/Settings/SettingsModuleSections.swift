@@ -274,3 +274,43 @@ struct AppsSection: View {
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
+
+// MARK: - Notes, presse-papiers, état du Mac
+
+struct NotesSection: View {
+    var body: some View {
+        SettingsRow(title: "What to show", detail: "Your notes stay on this Mac") {
+            ChipFlow {
+                SettingsToggleChip("Free text", key: .showNoteText)
+                SettingsToggleChip("Tasks", key: .showNoteTasks)
+            }
+        }
+    }
+}
+
+struct ClipboardSection: View {
+    private let store = ClipboardStore.shared
+    @Default(.showClipboard) private var isOn
+
+    var body: some View {
+        SettingsRow(title: "Access to your copies", detail: "Passwords and files are ignored") {
+            if store.isAllowed {
+                SettingsBadge(text: isOn ? "Allowed" : "Off")
+            } else {
+                NotchCapsuleButton(title: "Allow access") { store.requestAccess() }
+            }
+        }
+        SettingsRow(title: "Kept copies", detail: "20 at most, never written to disk, erased at midnight") {
+            NotchCapsuleButton(title: "Erase now") { store.clear() }.disabled(store.items.isEmpty)
+        }
+        SettingsToggle("Announce each copy", detail: "“Copied” appears in the notch", key: .showCopyNotice)
+    }
+}
+
+struct MacSection: View {
+    @Default(.macMetric) private var metric
+
+    var body: some View {
+        SettingsRow("Measure shown", detail: "Measured only while it is shown", selection: $metric, label: \.label)
+    }
+}

@@ -111,7 +111,7 @@ enum PanelSize: String, CaseIterable, Identifiable, Defaults.Serializable {
 }
 
 enum ClosedSlot: String, CaseIterable, Identifiable, Defaults.Serializable {
-    case artwork, visualizer, timer, weather, battery, shelf, none
+    case artwork, visualizer, timer, weather, battery, shelf, notes, mac, none
 
     var id: String { rawValue }
 
@@ -123,6 +123,8 @@ enum ClosedSlot: String, CaseIterable, Identifiable, Defaults.Serializable {
         case .weather: return "Weather"
         case .battery: return "Battery"
         case .shelf: return "Shelf"
+        case .notes: return "Notes"
+        case .mac: return "Mac status"
         case .none: return "Nothing"
         }
     }
@@ -166,6 +168,9 @@ struct EnabledModules: DynamicProperty {
     @Default(.showBluetooth) private var bluetooth
     @Default(.boringShelf) private var shelf
     @Default(.showApps) private var apps
+    @Default(.showNotes) private var notes
+    @Default(.showClipboard) private var clipboard
+    @Default(.showMac) private var mac
 
     var wrappedValue: [NotchViews] { NotchViews.enabled }
 }
@@ -181,6 +186,9 @@ extension NotchViews {
         case .bluetooth: return "Bluetooth"
         case .shelf: return "Shelf"
         case .apps: return "Apps"
+        case .notes: return "Notes"
+        case .clipboard: return "Clipboard"
+        case .mac: return "Mac status"
         }
     }
 
@@ -194,6 +202,9 @@ extension NotchViews {
         case .bluetooth: return "airpodspro"
         case .shelf: return "tray.fill"
         case .apps: return "square.grid.2x2.fill"
+        case .notes: return "square.and.pencil"
+        case .clipboard: return "doc.on.clipboard.fill"
+        case .mac: return "cpu"
         }
     }
 
@@ -218,6 +229,9 @@ extension NotchViews {
         case .bluetooth: return .showBluetooth
         case .shelf: return .boringShelf
         case .apps: return .showApps
+        case .notes: return .showNotes
+        case .clipboard: return .showClipboard
+        case .mac: return .showMac
         }
     }
 

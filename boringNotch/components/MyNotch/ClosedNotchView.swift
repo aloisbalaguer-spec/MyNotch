@@ -21,6 +21,7 @@ struct ClosedNotchLayout {
     var rainMinutes: Int?
     /// Un temps en cours et des fichiers en attente se montrent d'eux-mêmes.
     var isAutomatic = true
+    var openTasks = 0
     let height: CGFloat
 
     static let spacing: CGFloat = 8
@@ -31,7 +32,8 @@ struct ClosedNotchLayout {
         case .timer: return isTimerVisible
         case .weather: return isWeatherVisible
         case .shelf: return shelfCount > 0
-        case .battery: return true
+        case .notes: return openTasks > 0
+        case .battery, .mac: return true
         case .none: return false
         }
     }
@@ -47,6 +49,8 @@ struct ClosedNotchLayout {
 
     /// Le minuteur occupe les deux côtés : l'anneau à gauche, le temps à droite.
     var isTimerSplit: Bool { slots.left == .timer && slots.right == .timer }
+    /// Des deux côtés : le processeur à gauche, le réseau à droite.
+    var isMacSplit: Bool { slots.left == .mac && slots.right == .mac }
 
     private func width(_ slot: ClosedSlot) -> CGFloat {
         guard isVisible(slot) else { return 0 }
@@ -55,6 +59,8 @@ struct ClosedNotchLayout {
         case .timer: return isTimerSplit ? 52 : TimerSlot.width
         case .weather: return rainMinutes == nil ? 52 : 100
         case .shelf: return 58
+        case .notes: return 86
+        case .mac: return isMacSplit ? 88 : 58
         case .artwork, .visualizer, .none: return max(0, height - 12)
         }
     }
@@ -112,6 +118,10 @@ struct ClosedNotchView: View {
                     isLowPower: batteryModel.isInLowPowerMode, height: 14)
             case .shelf:
                 ShelfSlot(count: layout.shelfCount)
+            case .notes:
+                NotesSlot(count: layout.openTasks)
+            case .mac:
+                MacSlot(showsNetwork: layout.isMacSplit && !isLeft)
             case .none:
                 EmptyView()
             }

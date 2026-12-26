@@ -72,8 +72,9 @@ struct ClosedNotchPreview: View {
     var body: some View {
         let layout = ClosedNotchLayout(
             left: left, right: right, isMusicVisible: true, isTimerVisible: true, isWeatherVisible: true,
-            shelfCount: 3, isAutomatic: false, height: vm.closedNotchSize.height)
+            shelfCount: 3, isAutomatic: false, openTasks: 3, height: vm.closedNotchSize.height)
         ClosedNotchView(layout: layout, notchWidth: vm.closedNotchSize.width)
+            .environment(\.isNotchPreview, true)
             .modifier(ClosedShape())
     }
 }

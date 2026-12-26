@@ -53,6 +53,8 @@ class BoringNotchSkyLightWindow: NSPanel {
     
     private func configureWindow() {
         isFloatingPanel = true
+        // Un clic hors d'un champ de texte laisse le clavier à l'app de devant.
+        becomesKeyOnlyIfNeeded = true
         isOpaque = false
         titleVisibility = .hidden
         titlebarAppearsTransparent = true
@@ -109,7 +111,13 @@ class BoringNotchSkyLightWindow: NSPanel {
     
     private var observers: Set<AnyCancellable> = []
     
-    /// Seul l'accueil a besoin du clavier (nom de la ville).
-    override var canBecomeKey: Bool { Welcome.shared.isRunning }
+    override var canBecomeKey: Bool { NotchKeyboard.isAvailable }
+
+    /// macOS remplace le verre transparent par un verre opaque dans toute fenêtre inactive, et l'encoche
+    /// l'est toujours : elle se dit donc active, pour son apparence seulement.
+    /// ponytail: méthode privée d'AppKit. Si macOS la retire, le verre redevient opaque sans rien casser ;
+    /// le contrôle « on voit à travers la barre » le signalera.
+    @objc(_hasActiveAppearance) func hasActiveAppearance() -> Bool { true }
+
     override var canBecomeMain: Bool { false }
 }

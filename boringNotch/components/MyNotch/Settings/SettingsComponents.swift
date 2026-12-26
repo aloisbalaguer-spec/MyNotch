@@ -90,12 +90,13 @@ private struct SearchTarget: ViewModifier {
     func body(content: Content) -> some View {
         content.background {
             if let motion, motion.target == title {
+                let turn = motion.targetTurn
                 RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.tint.opacity(0.2))
                     .padding(.horizontal, -10).padding(.vertical, 3)
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(SettingsView.pageSpace)).midY } action: {
-                        motion.targetMoved(to: $0, header: headerHeight)
+                        motion.targetMoved(to: $0, header: headerHeight, turn: turn)
                     }
-                    .id(motion.targetTurn)
+                    .id(turn)
                     .transition(.opacity)
             }
         }

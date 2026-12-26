@@ -290,6 +290,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         WeatherManager.shared.start()
         BluetoothManager.shared.start()
         EventAnnouncer.shared.start()
+        ProfileSchedule.shared.start()
+        ClipboardStore.shared.start()
 
         NotificationCenter.default.addObserver(
             self,

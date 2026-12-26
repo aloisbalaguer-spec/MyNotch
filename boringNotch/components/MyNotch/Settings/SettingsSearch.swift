@@ -52,7 +52,7 @@ struct SettingsEntry: Identifiable {
             .gestures,
             ["Open on hover": "ouvrir survol souris", "Hover delay": "délai", "Two fingers in the notch": "trackpad glisser", "Swipe down to open": "trackpad"],
             ["Swipe up to close": "", "Sensitivity": "", "Haptic feedback": "vibration", "Two fingers in settings": "", "Scroll smoothness": "douceur défilement", "Fade at top and bottom": "", "Progressive appearance": "animation", "Shrinking preview": "animation"])
-        + list(.profiles, ["New profile": "dupliquer"], ["Profile button in the notch": "", "Focus modes": "concentration ne pas déranger"])
+        + list(.profiles, ["Profile by time of day": "horaire heure automatique soirée", "New profile": "dupliquer"], ["Profile button in the notch": "", "Focus modes": "concentration ne pas déranger"])
         + list(
             .general, ["Open MyNotch at login": "démarrage lancer", "Menu bar icon": "", "Open or close the notch": "raccourci clavier", "Software updates": "mise à jour version"],
             ["On all displays": "écran moniteur", "Preferred display": "écran moniteur", "Follow the main display": "", "On the lock screen": "verrouillé", "Hide from screen recordings": "capture enregistrement", "Source code and licenses": "github", "Original project": "", "Quit MyNotch": "fermer"])
@@ -71,6 +71,11 @@ struct SettingsEntry: Identifiable {
             .module(.shelf), ["Share with": "airdrop partager", "Open when a file comes near": "glisser"],
             ["Open on the shelf when it has files": "", "Copy files instead of moving them": "", "Remove from the shelf after dragging out": "", "Color": "couleur"])
         + list(.module(.apps), ["Apps shown": "raccourcis lancer", "Color": "couleur"], [:])
+        + list(.module(.notes), ["What to show": "texte tâches carnet", "Color": "couleur"], [:])
+        + list(
+            .module(.clipboard),
+            ["Access to your copies": "copier coller autoriser", "Kept copies": "effacer historique", "Announce each copy": "copié"], [:])
+        + list(.module(.mac), ["Measure shown": "processeur mémoire réseau cpu ram", "Color": "couleur"], [:])
 
     private static func list(
         _ page: SettingsPage, _ main: KeyValuePairs<String, String>, _ extra: KeyValuePairs<String, String>

@@ -78,7 +78,9 @@ struct OpenNotchView: View {
 
     private var tabBar: some View {
         TabSelectionView(
-            modules: modules, progress: progress, selection: $coordinator.currentView)
+            modules: modules, progress: progress, cellWidth: TabSelectionView.cellWidth(
+                count: modules.count, room: (panelSize.width - vm.closedNotchSize.width) / 2 - 20),
+            selection: $coordinator.currentView)
     }
 
     @ViewBuilder
@@ -92,6 +94,9 @@ struct OpenNotchView: View {
         case .bluetooth: BluetoothPane()
         case .shelf: ShelfView()
         case .apps: AppsPane()
+        case .notes: NotesPane()
+        case .clipboard: ClipboardPane()
+        case .mac: MacPane()
         }
     }
 }

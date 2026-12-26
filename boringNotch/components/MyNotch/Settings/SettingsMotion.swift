@@ -14,7 +14,7 @@ enum SettingsPage: Hashable, Identifiable {
     case style, tabBar, closed, header, alerts, gestures, profiles, general
     case module(NotchViews)
 
-    static let modules: [NotchViews] = [.music, .weather, .timer, .calendar, .bluetooth, .shelf, .apps]
+    static let modules: [NotchViews] = [.music, .weather, .timer, .calendar, .bluetooth, .mac, .shelf, .apps, .notes, .clipboard]
     static let allCases: [SettingsPage] =
         [.style] + modules.map(SettingsPage.module) + [.closed, .alerts, .tabBar, .header, .gestures, .profiles, .general]
 
@@ -171,7 +171,9 @@ final class SettingsMotion {
     // MARK: Aller à une ligne
 
     /// La ligne cherchée a une place ; elle peut encore bouger pendant que la page se déplie.
-    func targetMoved(to y: CGFloat, header: CGFloat) {
+    /// La ligne précédente, qui s'efface encore, ne compte plus.
+    func targetMoved(to y: CGFloat, header: CGFloat, turn: Int) {
+        guard turn == targetTurn else { return }
         isTargetFound = true
         arrival?.cancel()
         arrival = Task {

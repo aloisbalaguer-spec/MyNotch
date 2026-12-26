@@ -7,7 +7,7 @@
 //
 
 import Defaults
-import Foundation
+import SwiftUI
 import os
 
 struct NotchProfile: Codable, Identifiable, Equatable, Defaults.Serializable {
@@ -54,7 +54,9 @@ enum NotchProfiles {
         Defaults.Keys.showEventNotice.name, Defaults.Keys.eventNoticeLead.name,
         Defaults.Keys.showRainNotice.name, Defaults.Keys.showLowBatteryNotice.name,
         Defaults.Keys.closedNotchAdapts.name, Defaults.Keys.livingSky.name, Defaults.Keys.showApps.name,
-        Defaults.Keys.shortcutApps.name,
+        Defaults.Keys.shortcutApps.name, Defaults.Keys.showNotes.name, Defaults.Keys.showNoteText.name,
+        Defaults.Keys.showNoteTasks.name, Defaults.Keys.showClipboard.name, Defaults.Keys.showCopyNotice.name,
+        Defaults.Keys.showMac.name, Defaults.Keys.macMetric.name,
     ]
 
     static let initial: [NotchProfile] = [
@@ -142,6 +144,13 @@ enum NotchProfiles {
             return NotchProfile(
                 id: id, name: name ?? profile.name, icon: icon ?? profile.icon, settings: profile.settings)
         }
+    }
+
+    /// La couleur d'accent d'un profil, même inactif.
+    static func accent(of profile: NotchProfile) -> Color {
+        if profile.id == Defaults[.activeProfileID] { return Defaults[.notchAccent].color }
+        let stored = decode(profile.settings)?[Defaults.Keys.notchAccent.name] as? String
+        return (stored.flatMap(NotchAccent.init) ?? .glacier).color
     }
 
     static func uniqueName(_ name: String, among names: [String]) -> String {
