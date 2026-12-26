@@ -21,6 +21,8 @@ macOS affiche cet avertissement parce que MyNotch est un projet personnel, qu’
 - **Calendrier et rappels** : ta journée d’un coup d’œil.
 - **Temps** : minuteur, chronomètre et Pomodoro.
 - **Météo**, **appareils Bluetooth** et **étagère** pour poser des fichiers.
+- **Notes**, **presse-papiers** (désactivé au départ) et **état du Mac**.
+- **Profil selon l’heure** : l’encoche change toute seule aux heures choisies.
 - **Personnalisation** : couleurs, taille, contenu de chaque onglet, profils liés aux modes de concentration.
 
 ## Mises à jour
