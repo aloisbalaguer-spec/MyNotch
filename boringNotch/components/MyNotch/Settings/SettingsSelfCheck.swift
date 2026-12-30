@@ -66,9 +66,12 @@ extension NotchSelfCheck {
     static func checkPreviewAlignment() async {
         for turn in 1...8 {
             let (window, host) = await openSettings(SettingsMotion(), at: turn > 4 ? CGPoint(x: -4000, y: -4000) : nil)
-            let pages = horizontalScrolls(in: host).map { $0.contentView.bounds.minX / max(1, $0.contentView.bounds.width) }
-            print("pages", turn, pages)
-            expect(!pages.isEmpty && pages.allSatisfy { abs($0 - $0.rounded()) < 0.01 }, "aperçu posé sur un onglet \(turn)")
+            // Rétréci, un défilement natif dérive : l'aperçu ne doit pas en avoir pour ses onglets.
+            let pagers = horizontalScrolls(in: host).filter {
+                ($0.documentView?.frame.width ?? 0) > $0.contentView.bounds.width * 1.5
+            }
+            expect(pagers.isEmpty, "aperçu sans défilement natif \(turn)")
+            if turn == 5 { photo([window], "apercu") }
             window.orderOut(nil)
             window.contentView = nil
         }

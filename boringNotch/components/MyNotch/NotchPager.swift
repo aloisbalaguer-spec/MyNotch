@@ -32,6 +32,7 @@ struct NotchPager<Item: Hashable, Page: View>: View {
     let isSwipeEnabled: Bool
     @ViewBuilder let page: (Item) -> Page
 
+    @Environment(\.isNotchPreview) private var isPreview
     @State private var position: Item?
     private let start: Item
 
@@ -56,17 +57,34 @@ struct NotchPager<Item: Hashable, Page: View>: View {
     }
 
     var body: some View {
+        if isPreview {
+            // Dans une vue rétrécie, AppKit recale le défilement natif sur un pixel entier à chaque
+            // mise en page : les écarts s'additionnent et l'aperçu s'arrête entre deux onglets.
+            GeometryReader { geo in
+                pages(geo.size).modifier(
+                    StillPager(selection: $selection, modules: modules, width: geo.size.width, progress: progress))
+            }
+        } else {
+            scrollingPages
+        }
+    }
+
+    private func pages(_ size: CGSize) -> some View {
+        HStack(spacing: 0) {
+            ForEach(Array(modules.enumerated()), id: \.element) { index, module in
+                page(module)
+                    .frame(width: size.width, height: size.height)
+                    .modifier(PagerSlot(index: index, progress: progress))
+                    .id(module)
+            }
+        }
+    }
+
+    private var scrollingPages: some View {
         GeometryReader { geo in
             ScrollView(.horizontal) {
-                HStack(spacing: 0) {
-                    ForEach(Array(modules.enumerated()), id: \.element) { index, module in
-                        page(module)
-                            .frame(width: geo.size.width, height: geo.size.height)
-                            .modifier(PagerSlot(index: index, progress: progress))
-                            .id(module)
-                    }
-                }
-                .scrollTargetLayout()
+                pages(geo.size)
+                    .scrollTargetLayout()
                 .onGeometryChange(for: CGFloat.self) { content in
                     -content.frame(in: .scrollView(axis: .horizontal)).minX
                 } action: { offset in
@@ -96,6 +114,23 @@ private struct PagerSlot: ViewModifier {
 
     func body(content: Content) -> some View {
         content.accessibilityHidden(progress.nearest != index)
+    }
+}
+
+/// Les pages d'un aperçu, qu'on ne fait pas défiler au doigt.
+private struct StillPager<Item: Hashable>: ViewModifier {
+    @Binding var selection: Item
+    let modules: [Item]
+    let width: CGFloat
+    let progress: PagerProgress
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let index = modules.firstIndex(of: selection) ?? 0
+        content
+            .offset(x: -CGFloat(index) * width)
+            .animation(reduceMotion ? nil : NotchTheme.tabAnimation, value: index)
+            .onChange(of: index, initial: true) { progress.update(CGFloat(index)) }
     }
 }
 
