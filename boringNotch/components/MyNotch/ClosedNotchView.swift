@@ -25,6 +25,9 @@ struct ClosedNotchLayout {
     let height: CGFloat
 
     static let spacing: CGFloat = 8
+    /// Assez pour « 100 % » et la batterie.
+    static let batteryWidth: CGFloat = 80
+    static let batteryHeight: CGFloat = 14
 
     func isVisible(_ slot: ClosedSlot) -> Bool {
         switch slot {
@@ -55,7 +58,7 @@ struct ClosedNotchLayout {
     private func width(_ slot: ClosedSlot) -> CGFloat {
         guard isVisible(slot) else { return 0 }
         switch slot {
-        case .battery: return 44
+        case .battery: return Self.batteryWidth
         case .timer: return isTimerSplit ? 52 : TimerSlot.width
         case .weather: return rainMinutes == nil ? 52 : 100
         case .shelf: return 58
@@ -115,7 +118,7 @@ struct ClosedNotchView: View {
             case .battery:
                 BatteryGlyph(
                     level: Int(batteryModel.levelBattery), isCharging: batteryModel.isCharging,
-                    isLowPower: batteryModel.isInLowPowerMode, height: 14)
+                    isLowPower: batteryModel.isInLowPowerMode, height: ClosedNotchLayout.batteryHeight)
             case .shelf:
                 ShelfSlot(count: layout.shelfCount)
             case .notes:

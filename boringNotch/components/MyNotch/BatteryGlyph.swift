@@ -2,7 +2,7 @@
 //  BatteryGlyph.swift
 //  MyNotch
 //
-//  La batterie pleine, avec son niveau écrit dedans.
+//  Le niveau de la batterie, écrit à côté de son dessin.
 //
 
 import SwiftUI
@@ -22,22 +22,18 @@ struct BatteryGlyph: View {
         return clamped <= 20 ? Color(rgb: 0xFF5147) : .white
     }
 
-    private var width: CGFloat { height * (isCharging && showsLevel ? 2.6 : 2.05) }
+    private var width: CGFloat { height * 1.9 }
 
     var body: some View {
-        HStack(spacing: height * 0.11) {
-            ZStack {
-                // La partie vide : même couleur, assombrie.
-                Rectangle().fill(color.opacity(0.32))
-                Rectangle().fill(color).mask(alignment: .leading) { filled }
-                content.foregroundStyle(.white)
-                // Foncé là où la batterie est pleine : lisible des deux côtés.
-                content.foregroundStyle(.black).mask(alignment: .leading) { filled }
+        HStack(spacing: height * 0.37) {
+            if showsLevel {
+                Text(verbatim: "\(clamped) %")
+                    .font(.system(size: height * 0.96, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(NotchTheme.text)
+                    .contentTransition(.numericText())
+                    .fixedSize()
             }
-            .frame(width: width, height: height)
-            .clipShape(RoundedRectangle(cornerRadius: height * 0.34, style: .continuous))
-            UnevenRoundedRectangle(bottomTrailingRadius: 2, topTrailingRadius: 2)
-                .fill(.white.opacity(0.4)).frame(width: height * 0.13, height: height * 0.37)
+            battery
         }
         .animation(.smooth, value: clamped)
         .accessibilityElement()
@@ -45,14 +41,22 @@ struct BatteryGlyph: View {
         .accessibilityValue(Text(verbatim: "\(clamped) %"))
     }
 
-    private var filled: some View { Rectangle().frame(width: width * CGFloat(clamped) / 100) }
-
-    private var content: some View {
-        HStack(spacing: 1) {
-            if showsLevel { Text(verbatim: "\(clamped)").contentTransition(.numericText()) }
-            if isCharging { Image(systemName: "bolt.fill").font(.system(size: height * 0.55, weight: .bold)) }
+    private var battery: some View {
+        HStack(spacing: height * 0.11) {
+            ZStack(alignment: .leading) {
+                Rectangle().fill(.white.opacity(0.22))
+                Rectangle().fill(color).frame(width: width * CGFloat(clamped) / 100)
+            }
+            .frame(width: width, height: height)
+            .overlay {
+                if isCharging {
+                    Image(systemName: "bolt.fill").font(.system(size: height * 0.62, weight: .bold))
+                        .foregroundStyle(.white).shadow(color: .black.opacity(0.7), radius: 1)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: height * 0.34, style: .continuous))
+            UnevenRoundedRectangle(bottomTrailingRadius: 2, topTrailingRadius: 2)
+                .fill(.white.opacity(0.4)).frame(width: height * 0.13, height: height * 0.37)
         }
-        .font(.system(size: height * 0.76, weight: .bold).monospacedDigit())
-        .fixedSize()
     }
 }
