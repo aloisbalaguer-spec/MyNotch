@@ -330,10 +330,10 @@ struct NotchIconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.system(size: iconSize, weight: .medium))
+                .scaledFont(iconSize, weight: .medium)
                 .foregroundStyle(isActive ? accent : tint)
                 .contentTransition(.symbolEffect)
-                .frame(width: diameter, height: diameter)
+                .scaledFrame(width: diameter, height: diameter)
                 .background(Circle().fill(isHovering ? NotchTheme.track : .clear))
                 .contentShape(Circle())
         }
@@ -364,10 +364,10 @@ struct NotchCapsuleButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: TextSize.body, weight: .semibold))
+                .scaledFont(TextSize.body, weight: .semibold)
                 .foregroundStyle(isProminent ? NotchTheme.onAccent : accent)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
+                .scaledPadding(.horizontal, 12)
+                .scaledPadding(.vertical, 6)
                 .background(Capsule().fill(accent.opacity(isProminent ? 1 : 0.15)))
                 .contentShape(Capsule())
         }

@@ -13,7 +13,7 @@ enum SettingsStyle {
     static let card = Color(rgb: 0x1C1D23)
     static let line = Color.white.opacity(0.10)
     static let rowHeight: CGFloat = 56
-    static let columnWidth: CGFloat = 680
+    static let columnWidth: CGFloat = 820
 }
 
 private struct SettingsHeaderHeightKey: EnvironmentKey {
@@ -37,7 +37,7 @@ struct SettingsCard<Content: View>: View {
         VStack(spacing: 0) { content() }
             // Le trait de la dernière ligne passe sous le bord.
             .padding(.bottom, -1)
-            .padding(.horizontal, 18)
+            .scaledPadding(.horizontal, 18)
             .background(SettingsStyle.card)
             .clipShape(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
     }
@@ -60,14 +60,14 @@ struct MoreOptions<Content: View>: View {
                 }
             } label: {
                 HStack(spacing: 8) {
-                    Text("More options").font(.system(size: TextSize.title, weight: .semibold))
-                    Text(verbatim: "\(count)").font(.system(size: TextSize.body).monospacedDigit()).foregroundStyle(NotchTheme.secondary)
+                    Text("More options").scaledFont(TextSize.title, weight: .semibold)
+                    Text(verbatim: "\(count)").scaledFont(TextSize.body, isMonospaced: true).foregroundStyle(NotchTheme.secondary)
                     Spacer()
-                    Image(systemName: "chevron.down").font(.system(size: TextSize.body, weight: .bold))
+                    Image(systemName: "chevron.down").scaledFont(TextSize.body, weight: .bold)
                         .foregroundStyle(NotchTheme.secondary)
                         .rotationEffect(.degrees(isExpanded ? 180 : 0))
                 }
-                .frame(height: 50)
+                .scaledFrame(height: 50)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -92,7 +92,7 @@ private struct SearchTarget: ViewModifier {
             if let motion, motion.target == title {
                 let turn = motion.targetTurn
                 RoundedRectangle(cornerRadius: Radius.block, style: .continuous).fill(.tint.opacity(0.2))
-                    .padding(.horizontal, -10).padding(.vertical, 3)
+                    .padding(.horizontal, -10).scaledPadding(.vertical, 3)
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(SettingsView.pageSpace)).midY } action: {
                         motion.targetMoved(to: $0, header: headerHeight, turn: turn)
                     }
@@ -122,22 +122,30 @@ private struct RowAppear: ViewModifier {
 struct SettingsRow<Control: View>: View {
     let title: LocalizedStringKey
     var detail: LocalizedStringKey?
+    /// En fenêtre étroite, le contrôle passe sous le titre.
+    var wraps = false
     @ViewBuilder let control: () -> Control
 
+    @Environment(\.isSettingsNarrow) private var isNarrow
+
     var body: some View {
-        HStack(spacing: 20) {
+        let isStacked = wraps && isNarrow
+        let layout = isStacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 9)) : AnyLayout(HStackLayout(spacing: 20))
+        layout {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: TextSize.title, weight: .medium))
+                Text(title).scaledFont(TextSize.title, weight: .medium)
                 if let detail {
-                    Text(detail).font(.system(size: TextSize.body)).foregroundStyle(NotchTheme.secondary)
+                    Text(detail).scaledFont(TextSize.body).foregroundStyle(NotchTheme.secondary)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
+            if !isStacked { Spacer(minLength: 0) }
             control()
         }
-        .padding(.vertical, 11)
-        .frame(minHeight: SettingsStyle.rowHeight)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .scaledPadding(.vertical, 11)
+        .scaledFrame(minHeight: SettingsStyle.rowHeight)
         .overlay(alignment: .bottom) { SettingsStyle.line.frame(height: 1) }
         .modifier(SearchTarget(title: title))
         .modifier(RowAppear())
@@ -151,11 +159,11 @@ struct SettingsTitle: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: TextSize.body, weight: .semibold))
+            .scaledFont(TextSize.body, weight: .semibold)
             .foregroundStyle(NotchTheme.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, 24)
-            .padding(.bottom, 2)
+            .scaledPadding(.top, 24)
+            .scaledPadding(.bottom, 2)
             .accessibilityAddTraits(.isHeader)
             .modifier(SearchTarget(title: text))
             .modifier(RowAppear())
@@ -169,7 +177,7 @@ struct SettingsSwitch: View {
 
     var body: some View {
         SettingsRow(title: title, detail: detail) {
-            Toggle(title, isOn: $isOn).labelsHidden().toggleStyle(.switch)
+            Toggle(title, isOn: $isOn).labelsHidden().toggleStyle(.switch).scaledControl()
         }
     }
 }
@@ -198,7 +206,7 @@ struct SettingsMenu<Value: Hashable, Options: View>: View {
     var body: some View {
         SettingsRow(title: title, detail: detail) {
             Picker(title, selection: $selection, content: options)
-                .labelsHidden().pickerStyle(.menu).fixedSize()
+                .labelsHidden().pickerStyle(.menu).scaledControl()
         }
     }
 }
@@ -215,9 +223,9 @@ struct SettingsSlider: View {
         SettingsRow(title: title, detail: detail) {
             HStack(spacing: 12) {
                 Slider(value: $value, in: range, step: step) { Text(title) }
-                    .labelsHidden().frame(width: 180)
+                    .labelsHidden().frame(width: 180).scaledControl()
                 Text(valueText)
-                    .font(.system(size: TextSize.body).monospacedDigit())
+                    .scaledFont(TextSize.body, isMonospaced: true)
                     .foregroundStyle(NotchTheme.secondary)
                     .frame(width: 56, alignment: .trailing)
             }
@@ -230,9 +238,9 @@ struct SettingsBadge: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: TextSize.body, weight: .semibold))
+            .scaledFont(TextSize.body, weight: .semibold)
             .foregroundStyle(NotchTheme.secondary)
-            .padding(.horizontal, 11).padding(.vertical, 5)
+            .scaledPadding(.horizontal, 11).scaledPadding(.vertical, 5)
             .background(Capsule().fill(NotchTheme.tile))
     }
 }
@@ -296,8 +304,8 @@ struct SlidingSegment<ID: Hashable>: View {
     private var index: Int? { items.firstIndex { $0.id == selection } }
 
     private func label(_ text: LocalizedStringKey) -> some View {
-        Text(text).font(.system(size: TextSize.body, weight: .semibold))
-            .padding(.horizontal, 13).padding(.vertical, 6).fixedSize()
+        Text(text).scaledFont(TextSize.body, weight: .semibold)
+            .scaledPadding(.horizontal, 13).scaledPadding(.vertical, 6).fixedSize()
     }
 }
 
@@ -353,12 +361,12 @@ struct SettingsChip: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                if let icon { Image(systemName: icon).font(.system(size: TextSize.caption, weight: .semibold)) }
-                title.font(.system(size: TextSize.body, weight: .semibold)).lineLimit(1)
+                if let icon { Image(systemName: icon).scaledFont(TextSize.caption, weight: .semibold) }
+                title.scaledFont(TextSize.body, weight: .semibold).lineLimit(1)
             }
             .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(NotchTheme.secondary))
-            .padding(.horizontal, 11)
-            .frame(minHeight: 28)
+            .scaledPadding(.horizontal, 11)
+            .scaledFrame(minHeight: 28)
             .background(Capsule().fill(.tint.opacity(isOn ? 0.18 : 0)))
             .background(Capsule().fill(isOn ? .clear : NotchTheme.tile))
             .contentShape(Capsule())
@@ -381,9 +389,19 @@ struct SettingsToggleChip: View {
     var body: some View { SettingsChip(title: Text(title), isOn: isOn) { isOn.toggle() } }
 }
 
-/// Va à la ligne, aligné à droite.
-struct ChipFlow: Layout {
-    var spacing: CGFloat = 6
+struct ChipFlow<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    @Environment(\.settingsScale) private var scale
+    @Environment(\.isSettingsNarrow) private var isNarrow
+
+    var body: some View { FlowLayout(spacing: 6 * scale, isLeading: isNarrow) { content() } }
+}
+
+/// Va à la ligne, aligné à droite, ou à gauche sous un titre.
+private struct FlowLayout: Layout {
+    let spacing: CGFloat
+    let isLeading: Bool
 
     private func lines(_ width: CGFloat, _ subviews: Subviews) -> [[(LayoutSubview, CGSize)]] {
         var lines: [[(LayoutSubview, CGSize)]] = [[]]
@@ -417,7 +435,7 @@ struct ChipFlow: Layout {
         var y = bounds.minY
         for line in lines(bounds.width, subviews) {
             let lineSize = size(line)
-            var x = bounds.maxX - lineSize.width
+            var x = isLeading ? bounds.minX : bounds.maxX - lineSize.width
             for (subview, size) in line {
                 subview.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
                 x += size.width + spacing
@@ -455,8 +473,8 @@ struct AccentDots: View {
         _ fill: some ShapeStyle, isOn: Bool, label: LocalizedStringKey, action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            Circle().fill(fill).frame(width: 20, height: 20)
-                .padding(4)
+            Circle().fill(fill).scaledFrame(width: 20, height: 20)
+                .scaledPadding(.all, 4)
                 .overlay { Circle().strokeBorder(isOn ? NotchTheme.text : .clear, lineWidth: 2) }
                 .contentShape(Circle())
         }
@@ -474,9 +492,9 @@ struct ModuleBadge: View {
 
     var body: some View {
         Image(systemName: module.icon)
-            .font(.system(size: TextSize.title, weight: .semibold))
+            .scaledFont(TextSize.title, weight: .semibold)
             .foregroundStyle(module.accent)
-            .frame(width: 32, height: 32)
+            .scaledFrame(width: 32, height: 32)
             .background(RoundedRectangle(cornerRadius: Radius.small).fill(module.accent.opacity(0.15)))
             .accessibilityHidden(true)
     }
@@ -487,9 +505,9 @@ struct PageBadge: View {
 
     var body: some View {
         Image(systemName: icon)
-            .font(.system(size: TextSize.title, weight: .semibold))
+            .scaledFont(TextSize.title, weight: .semibold)
             .foregroundStyle(.tint)
-            .frame(width: 32, height: 32)
+            .scaledFrame(width: 32, height: 32)
             .background(RoundedRectangle(cornerRadius: Radius.small).fill(.tint.opacity(0.15)))
             .accessibilityHidden(true)
     }

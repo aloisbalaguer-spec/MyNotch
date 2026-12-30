@@ -27,6 +27,7 @@ private final class FrameMeter {
         late = []
         origin = CACurrentMediaTime()
         let activities = CFRunLoopActivity.afterWaiting.rawValue | CFRunLoopActivity.beforeWaiting.rawValue
+            | CFRunLoopActivity.beforeTimers.rawValue
         // Après tous les autres observateurs : le rendu de SwiftUI et de Core Animation est compté.
         observer = CFRunLoopObserverCreateWithHandler(nil, activities, true, CFIndex.max) { [weak self] _, activity in
             MainActor.assumeIsolated {
@@ -35,6 +36,11 @@ private final class FrameMeter {
                     self.wake = CACurrentMediaTime()
                     self.work = Self.cpu
                 } else if let wake = self.wake {
+                    // Images enchaînées sans pause : chaque tour de boucle compte à part.
+                    defer {
+                        self.wake = activity == .beforeTimers ? CACurrentMediaTime() : nil
+                        self.work = Self.cpu
+                    }
                     let duration = (CACurrentMediaTime() - wake) * 1000
                     self.busy.append(duration)
                     if duration > 1000.0 / 60 {
@@ -42,7 +48,6 @@ private final class FrameMeter {
                             format: "%.1f ms dont %.1f de calcul, à %.2f s", duration,
                             Double(Self.cpu - self.work) / 1_000_000, wake - self.origin))
                     }
-                    self.wake = nil
                 }
             }
         }
@@ -103,8 +108,25 @@ extension NotchSelfCheck {
             motion.close()
             await pause(0.7)
         }
+        await measure("redimensionner l'accueil") { await resize(window) }
+        motion.open(.module(.music))
+        await pause(0.8)
+        await measure("redimensionner une page") { await resize(window) }
+        motion.close()
+        await pause(0.7)
         await checkReveal(motion, host)
         window.orderOut(nil)
+    }
+
+    /// Comme en tirant le coin de la fenêtre : jusqu'en grand, puis retour.
+    private static func resize(_ window: NSWindow) async {
+        let start = window.frame
+        for step in Array(1...60) + (0..<60).reversed() {
+            let grown = CGFloat(step) * 8
+            let size = CGSize(width: start.width + grown, height: start.height + grown * 0.4)
+            window.setFrame(CGRect(origin: start.origin, size: size), display: true)
+            await pause(1.0 / 60)
+        }
     }
 
     /// Le mouvement : toujours vers l'avant, puis toujours vers l'arrière.

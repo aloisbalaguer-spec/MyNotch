@@ -33,9 +33,9 @@ extension NotchSelfCheck {
         return (window, host)
     }
 
-    /// La plus petite fenêtre, celle d'origine, un MacBook en plein écran et un grand écran.
+    /// La plus petite fenêtre, l'ancienne plus petite, celle d'origine, un MacBook en plein écran et un grand écran.
     static let checkSizes: [(name: String, size: CGSize)] = [
-        ("mini", CGSize(width: 820, height: 560)), ("normal", checkSize), ("large", CGSize(width: 1470, height: 900)),
+        ("mini", SettingsScale.minimumWindow), ("petite", CGSize(width: 820, height: 560)), ("normal", checkSize), ("large", CGSize(width: 1470, height: 900)),
         ("geant", CGSize(width: 1920, height: 1080)),
     ]
 
@@ -50,12 +50,45 @@ extension NotchSelfCheck {
                 motion.open(page)
                 await pause(0.8)
                 photo([window], "\(name)-\(page.id)")
+                if name == "geant", page == .closed { await checkEnlargedSwitch(window) }
+                motion.close()
+                await pause(0.5)
+            }
+            // Les pages les plus chargées, dépliées, aux deux extrêmes.
+            for page in [SettingsPage.module(.timer), .module(.weather), .gestures, .general]
+            where name == "mini" || name == "geant" {
+                motion.open(page, isExpanded: true)
+                await pause(0.8)
+                photo([window], "\(name)-\(page.id)-haut")
+                motion.scroll.scroller.jump(to: 9000)
+                await pause(0.4)
+                photo([window], "\(name)-\(page.id)-bas")
                 motion.close()
                 await pause(0.5)
             }
             window.orderOut(nil)
             window.contentView = nil
         }
+    }
+
+    /// Le bord gauche d'un interrupteur agrandi répond au clic : il est hors de sa taille d'origine.
+    private static func checkEnlargedSwitch(_ window: NSWindow) async {
+        let before = Defaults[.closedNotchAdapts]
+        let point = CGPoint(x: 1476, y: 1080 - 574)
+        func event(_ type: NSEvent.EventType) -> NSEvent? {
+            NSEvent.mouseEvent(
+                with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
+        }
+        window.ignoresMouseEvents = false
+        // Relâché d'avance : un contrôle AppKit attend cet événement dans la file.
+        if let up = event(.leftMouseUp) { NSApp.postEvent(up, atStart: false) }
+        if let down = event(.leftMouseDown) { window.sendEvent(down) }
+        await pause(0.5)
+        expect(Defaults[.closedNotchAdapts] != before, "interrupteur agrandi cliquable jusqu'au bord")
+        Defaults[.closedNotchAdapts] = before
+        window.ignoresMouseEvents = true
+        await pause(0.4)
     }
 
     /// Hors écran : le vrai verre n'apparaît que sur une photo de fenêtre visible.
@@ -134,7 +167,7 @@ extension NotchSelfCheck {
         let (window, host) = await openSettings(motion)
         expect(!motion.isOpen && motion.reveal == 0, "réglages ouverts sur l'accueil")
         save(host, "accueil")
-        checkMosaic(checkSize)
+        checkMosaic()
         await checkResize(host, motion)
 
         for page in SettingsPage.allCases {
@@ -162,27 +195,54 @@ extension NotchSelfCheck {
         await checkWindow()
     }
 
+    private static let frameKey = "NSWindow Frame \(SettingsWindowController.frameName)"
+
     /// La vraie fenêtre : ouverte, fermée (contenu libéré), rouverte.
     private static func checkWindow() async {
+        // La taille choisie par l'utilisateur est remise telle quelle, même absente.
+        let savedFrame = UserDefaults.standard.string(forKey: frameKey)
         let controller = SettingsWindowController.shared
         guard let window = controller.window else { return expect(false, "fenêtre de réglages") }
         window.alphaValue = 0
+        let first = window.frame.size
         for turn in 1...2 {
             controller.showWindow()
             await pause(0.8)
-            expect(window.isVisible && window.contentView is NSHostingView<SettingsView>, "fenêtre ouverte \(turn)")
+            expect(window.isVisible && window.contentView?.subviews.first is NSHostingView<SettingsView>, "fenêtre ouverte \(turn)")
             expect(!controller.motion.isOpen, "fenêtre sur l'accueil \(turn)")
             if turn == 1, let frame = window.contentView?.superview { save(frame, "reglages-fenetre") }
             window.performClose(nil)
             await pause(0.3)
             expect(!window.isVisible && window.contentView == nil, "fenêtre fermée et libérée \(turn)")
         }
+        await checkWindowSize(controller, window, savedSize: first)
         window.alphaValue = 1
+        UserDefaults.standard.set(savedFrame, forKey: frameKey)
+    }
+
+    /// Une taille choisie est retrouvée à la réouverture ; celle de l'utilisateur est remise à la fin.
+    private static func checkWindowSize(_ controller: SettingsWindowController, _ window: NSWindow, savedSize: CGSize?) async {
+        let before = window.frame
+        expect(before.size == savedSize ?? before.size, "taille inchangée après deux ouvertures : \(before.size)")
+        controller.showWindow()
+        await pause(0.4)
+        expect(window.contentMinSize == SettingsScale.minimumWindow, "plus petite fenêtre : \(window.contentMinSize)")
+        window.setFrame(CGRect(origin: before.origin, size: CGSize(width: 1010, height: 690)), display: true)
+        window.performClose(nil)
+        await pause(0.3)
+        controller.showWindow()
+        await pause(0.6)
+        expect(window.frame.size == CGSize(width: 1010, height: 690), "taille retrouvée à la réouverture")
+        let saved = UserDefaults.standard.string(forKey: frameKey)
+        expect(saved?.contains("1010 690") == true, "taille enregistrée")
+        window.performClose(nil)
+        await pause(0.3)
+        window.setFrame(before, display: false)
     }
 
     /// Les tuiles remplissent la grille sans se toucher ni dépasser.
-    private static func checkMosaic(_ size: CGSize) {
-        for size in [size, CGSize(width: 820, height: 560)] {
+    private static func checkMosaic() {
+        for size in checkSizes.map(\.size) {
             let frames = MosaicGrid.tiles.map { MosaicGrid.frame($0, in: size) }
             let window = CGRect(origin: .zero, size: size)
             expect(frames.allSatisfy { window.contains($0) && $0.width > 60 && $0.height > 40 }, "tuiles dans la fenêtre")

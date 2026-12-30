@@ -70,14 +70,16 @@ extension NotchViews {
 
 struct TabStrip: View {
     static let height: CGFloat = 76
-    static let iconSize: CGFloat = TextSize.hero
-    private static let largestCell: CGFloat = 92
+    private static let largestIcon: CGFloat = TextSize.hero
+    /// Entre deux icônes, pour le bouton − ou +.
+    private static let iconGap: CGFloat = 9
     private static let space = "tabStrip"
 
     let onOpen: (SettingsPage) -> Void
 
     @EnabledModules private var enabledModules
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.settingsScale) private var scale
     @FocusState private var focus: NotchViews?
     /// Le contour n'apparaît que si on se sert du clavier.
     @State private var usesKeyboard = false
@@ -85,7 +87,8 @@ struct TabStrip: View {
     @State private var draft: TabArrangement?
     @State private var dragged: (module: NotchViews, x: CGFloat)?
 
-    static func cell(width: CGFloat, count: Int) -> CGFloat { min(largestCell, width / CGFloat(max(1, count))) }
+    static func cell(width: CGFloat, count: Int) -> CGFloat { width / CGFloat(max(1, count)) }
+    static func iconSize(cell: CGFloat) -> CGFloat { min(largestIcon, cell - iconGap) }
 
     var body: some View {
         // Lu ici pour se redessiner quand un onglet change ailleurs.
@@ -101,7 +104,7 @@ struct TabStrip: View {
             .coordinateSpace(name: Self.space)
             .animation(reduceMotion ? nil : .timingCurve(0.22, 0.8, 0.24, 1, duration: 0.3), value: arrangement)
         }
-        .frame(height: Self.height)
+        .scaledFrame(height: Self.height)
     }
 
     private func item(_ module: NotchViews, _ arrangement: TabArrangement, _ cell: CGFloat) -> some View {
@@ -109,12 +112,12 @@ struct TabStrip: View {
         let isShown = arrangement.shown.contains(module), isDragged = dragged?.module == module
         let x = isDragged ? (dragged?.x ?? 0) : CGFloat(index) * cell
         return TabStripItem(
-            module: module, isShown: isShown, isLifted: isDragged, isFocused: usesKeyboard && focus == module,
+            module: module, iconSize: max(0, Self.iconSize(cell: cell / scale)), isShown: isShown, isLifted: isDragged, isFocused: usesKeyboard && focus == module,
             canToggle: arrangement.canToggle(module)
         ) {
             arrangement.toggling(module).save()
         }
-        .frame(width: cell, height: Self.height, alignment: .top)
+        .frame(width: cell, height: Self.height * scale, alignment: .top)
         .contentShape(Rectangle())
         .onTapGesture { onOpen(.page(for: module)) }
         .gesture(reorder(module, cell), including: isShown ? .all : .subviews)
@@ -178,6 +181,7 @@ struct TabStrip: View {
 
 private struct TabStripItem: View {
     let module: NotchViews
+    let iconSize: CGFloat
     let isShown: Bool
     let isLifted: Bool
     let isFocused: Bool
@@ -191,18 +195,18 @@ private struct TabStripItem: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Radius.block, style: .continuous)
         VStack(spacing: 6) {
-            Image(systemName: module.icon).font(.system(size: TextSize.large, weight: .semibold))
+            Image(systemName: module.icon).scaledFont(TextSize.large, weight: .semibold)
                 .foregroundStyle(isShown ? module.accent : NotchTheme.secondary)
-                .frame(width: TabStrip.iconSize, height: TabStrip.iconSize)
+                .scaledFrame(width: iconSize, height: iconSize)
                 .background(shape.fill(.white.opacity(isHovering || isLifted ? 0.16 : 0.08)))
                 .overlay { if isFocused { shape.strokeBorder(.tint, lineWidth: 2) } }
                 .opacity(isShown ? 1 : 0.45)
                 .overlay(alignment: .topLeading) { badge.offset(x: -6, y: -6) }
-            Text(module.shortLabel).font(.system(size: TextSize.caption, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            Text(module.shortLabel).scaledFont(TextSize.caption, weight: .semibold).lineLimit(1).minimumScaleFactor(0.8)
                 .foregroundStyle(isShown ? NotchTheme.text : NotchTheme.secondary)
-                .padding(.horizontal, 2)
+                .scaledPadding(.horizontal, 2)
         }
-        .padding(.top, 6)
+        .scaledPadding(.top, 6)
         .scaleEffect(isLifted ? 1.1 : 1)
         .shadow(color: .black.opacity(isLifted ? 0.4 : 0), radius: 8, y: 4)
         .animation(.easeOut(duration: 0.15), value: isLifted)
@@ -211,9 +215,9 @@ private struct TabStripItem: View {
 
     private var badge: some View {
         Button(action: onToggle) {
-            Image(systemName: isShown ? "minus" : "plus").font(.system(size: TextSize.caption, weight: .bold))
+            Image(systemName: isShown ? "minus" : "plus").scaledFont(TextSize.caption, weight: .bold)
                 .foregroundStyle(NotchTheme.onAccent)
-                .frame(width: 18, height: 18)
+                .scaledFrame(width: 18, height: 18)
                 .background(Circle().fill(isShown ? AnyShapeStyle(Color(rgb: 0xC9CAD1)) : AnyShapeStyle(.tint)))
                 .padding(4).contentShape(Circle()).padding(-4)
         }

@@ -19,7 +19,7 @@ struct ProfileScheduleSection: View {
             title: "Profile by time of day", detail: "Changes by itself. A profile chosen by hand stays until the next time",
             isOn: Binding(get: { isOn }, set: { ProfileSchedule.shared.setOn($0) }))
         if isOn {
-            ProfileHorizon(hours: valid, profiles: profiles).padding(.vertical, 14)
+            ProfileHorizon(hours: valid, profiles: profiles).scaledPadding(.vertical, 14)
             ForEach(valid) { HourRow(hour: $0, profiles: profiles, canRemove: valid.count > 1) }
             SettingsRow(title: "Add a time", detail: "Or drag the dots on the sky") {
                 NotchCapsuleButton(title: "Add") { ProfileSchedule.shared.add() }
@@ -37,9 +37,9 @@ private struct HourRow: View {
     var body: some View {
         HStack(spacing: 10) {
             if let profile = profiles.first(where: { $0.id == hour.profileID }) {
-                Image(systemName: profile.icon).font(.system(size: TextSize.title, weight: .semibold))
+                Image(systemName: profile.icon).scaledFont(TextSize.title, weight: .semibold)
                     .foregroundStyle(NotchProfiles.accent(of: profile))
-                    .frame(width: 32, height: 32)
+                    .scaledFrame(width: 32, height: 32)
                     .background(RoundedRectangle(cornerRadius: Radius.small).fill(NotchProfiles.accent(of: profile).opacity(0.15)))
                     .accessibilityHidden(true)
             }
@@ -48,17 +48,17 @@ private struct HourRow: View {
             ) {
                 ForEach(profiles) { Text(verbatim: $0.name).tag($0.id) }
             }
-            .labelsHidden().pickerStyle(.menu).fixedSize()
+            .labelsHidden().pickerStyle(.menu).scaledControl()
             Spacer()
-            Text("from").font(.system(size: TextSize.body)).foregroundStyle(NotchTheme.secondary)
+            Text("from").scaledFont(TextSize.body).foregroundStyle(NotchTheme.secondary)
             DatePicker("Start time", selection: time, displayedComponents: .hourAndMinute)
-                .datePickerStyle(.stepperField).labelsHidden().fixedSize()
+                .datePickerStyle(.stepperField).labelsHidden().scaledControl()
             NotchIconButton(icon: "trash", label: "Delete", diameter: 28, iconSize: TextSize.body, tint: NotchTheme.secondary) {
                 ProfileSchedule.shared.remove(hour)
             }
             .disabled(!canRemove).opacity(canRemove ? 1 : 0.3)
         }
-        .frame(minHeight: SettingsStyle.rowHeight)
+        .scaledFrame(minHeight: SettingsStyle.rowHeight)
         .overlay(alignment: .bottom) { SettingsStyle.line.frame(height: 1) }
     }
 
@@ -80,8 +80,6 @@ enum HourFormat {
 
 struct ProfileHorizon: View {
     static let height: CGFloat = 204
-    private static let inset: CGFloat = 26
-    private static let track: CGFloat = 158
 
     let hours: [ProfileHour]
     let profiles: [NotchProfile]
@@ -90,6 +88,10 @@ struct ProfileHorizon: View {
 
     /// Le point tiré et son heure : enregistré seulement au relâchement.
     @State private var drag: (id: UUID, minute: Int)?
+    @Environment(\.settingsScale) private var scale
+
+    private var inset: CGFloat { 26 * scale }
+    private var track: CGFloat { 158 * scale }
 
     private var shown: [ProfileHour] {
         guard let drag else { return hours }
@@ -102,7 +104,7 @@ struct ProfileHorizon: View {
             let now = fixedMinute ?? ((parts.hour ?? 0) * 60 + (parts.minute ?? 0))
             GeometryReader { geo in scene(minute: drag?.minute ?? now, now: now, width: geo.size.width) }
         }
-        .frame(height: Self.height)
+        .scaledFrame(height: Self.height)
         .clipShape(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
         // Chaque heure se règle aussi, au clavier, dans les lignes au-dessous.
         .accessibilityHidden(true)
@@ -113,18 +115,18 @@ struct ProfileHorizon: View {
         let next = shown.first { $0.minute > minute } ?? shown.first
         let profile = profiles.first { $0.id == active?.profileID }
         return ZStack(alignment: .topLeading) {
-            SkyOfDay(hour: Double(minute) / 60, horizon: Self.track - 26)
+            SkyOfDay(hour: Double(minute) / 60, horizon: track - 26 * scale)
             VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: profile?.name ?? "").font(.system(size: TextSize.display, weight: .bold))
+                Text(verbatim: profile?.name ?? "").scaledFont(TextSize.display, weight: .bold)
                 if shown.count > 1, let next {
-                    Text("\(HourFormat.text(minute)), until \(HourFormat.text(next.minute))").font(.system(size: TextSize.body)).opacity(0.85)
+                    Text("\(HourFormat.text(minute)), until \(HourFormat.text(next.minute))").scaledFont(TextSize.body).opacity(0.85)
                 }
             }
             .shadow(color: .black.opacity(0.35), radius: 5)
-            .padding(.leading, 22).padding(.top, 16)
+            .scaledPadding(.leading, 22).scaledPadding(.top, 16)
             bands(active: active, width: width)
-            Circle().fill(.white).frame(width: 9, height: 9).overlay { Circle().stroke(.black.opacity(0.5), lineWidth: 2) }
-                .position(x: x(now, width), y: Self.track - 13)
+            Circle().fill(.white).scaledFrame(width: 9, height: 9).overlay { Circle().stroke(.black.opacity(0.5), lineWidth: 2) }
+                .position(x: x(now, width), y: track - 13 * scale)
             ForEach(shown) { handle($0, width: width) }
         }
         .foregroundStyle(.white)
@@ -132,7 +134,7 @@ struct ProfileHorizon: View {
     }
 
     private func x(_ minute: Int, _ width: CGFloat) -> CGFloat {
-        Self.inset + (width - 2 * Self.inset) * CGFloat(minute) / CGFloat(ProfileSchedule.day)
+        inset + (width - 2 * inset) * CGFloat(minute) / CGFloat(ProfileSchedule.day)
     }
 
     private func color(_ hour: ProfileHour) -> Color {
@@ -148,12 +150,12 @@ struct ProfileHorizon: View {
                 if index == shown.count - 1, let first = shown.first, first.minute > 0 { spans.append((0, first.minute)) }
                 for span in spans {
                     let line = Path { path in
-                        path.move(to: CGPoint(x: x(span.0, width), y: Self.track))
-                        path.addLine(to: CGPoint(x: x(span.1, width), y: Self.track))
+                        path.move(to: CGPoint(x: x(span.0, width), y: track))
+                        path.addLine(to: CGPoint(x: x(span.1, width), y: track))
                     }
                     context.stroke(
                         line, with: .color(color(hour).opacity(hour.id == active?.id ? 1 : 0.5)),
-                        style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                        style: StrokeStyle(lineWidth: 6 * scale, lineCap: .round))
                 }
             }
         }
@@ -164,22 +166,22 @@ struct ProfileHorizon: View {
         let isDragged = drag?.id == hour.id
         let icon = profiles.first { $0.id == hour.profileID }?.icon ?? "person.fill"
         return VStack(spacing: 5) {
-            Circle().fill(color(hour)).frame(width: 24, height: 24)
+            Circle().fill(color(hour)).scaledFrame(width: 24, height: 24)
                 .overlay { Circle().strokeBorder(.white, lineWidth: 2.5) }
-                .overlay { Image(systemName: icon).font(.system(size: TextSize.caption, weight: .bold)).foregroundStyle(NotchTheme.onAccent) }
+                .overlay { Image(systemName: icon).scaledFont(TextSize.caption, weight: .bold).foregroundStyle(NotchTheme.onAccent) }
                 .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
                 .scaleEffect(isDragged ? 1.25 : 1)
-            Text(verbatim: HourFormat.text(hour.minute)).font(.system(size: TextSize.caption, weight: .semibold).monospacedDigit()).fixedSize()
+            Text(verbatim: HourFormat.text(hour.minute)).scaledFont(TextSize.caption, weight: .semibold, isMonospaced: true).fixedSize()
                 .offset(x: labelShift(x(hour.minute, width), width))
         }
-        .frame(width: 34, height: 48, alignment: .top)
+        .scaledFrame(width: 34, height: 48, alignment: .top)
         .contentShape(Rectangle())
         .pointerStyleGrab(isActive: isDragged)
         .gesture(
             DragGesture(minimumDistance: 0, coordinateSpace: .named("horizon"))
                 .onChanged { value in
                     guard hypot(value.translation.width, value.translation.height) > 2 || isDragged else { return }
-                    let fraction = (value.location.x - Self.inset) / max(1, width - 2 * Self.inset)
+                    let fraction = (value.location.x - inset) / max(1, width - 2 * inset)
                     drag = (hour.id, Self.minute(at: fraction, for: hour, among: hours))
                 }
                 .onEnded { _ in
@@ -187,11 +189,11 @@ struct ProfileHorizon: View {
                     withAnimation(.easeOut(duration: 0.25)) { drag = nil }
                 }
         )
-        .position(x: x(hour.minute, width), y: Self.track + 12)
+        .position(x: x(hour.minute, width), y: track + 12 * scale)
         .animation(.easeOut(duration: 0.15), value: isDragged)
     }
 
-    private func labelShift(_ x: CGFloat, _ width: CGFloat) -> CGFloat { min(max(x, 32), width - 32) - x }
+    private func labelShift(_ x: CGFloat, _ width: CGFloat) -> CGFloat { min(max(x, 32 * scale), width - 32 * scale) - x }
 
     /// Au quart d'heure, sans jamais dépasser le point voisin.
     static func minute(at fraction: CGFloat, for hour: ProfileHour, among hours: [ProfileHour]) -> Int {
@@ -235,17 +237,17 @@ struct SkyOfDay: View {
                 LinearGradient(colors: [sky.top.color, sky.bottom.color], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.82))
                 stars.opacity(isDay ? 0 : min(1, part * 5, (1 - part) * 5))
                 RadialGradient(colors: [.white.opacity(isDay ? 0.5 : 0.2), .clear], center: .center, startRadius: 0, endRadius: 58)
-                    .frame(width: 116, height: 116).position(place)
+                    .scaledFrame(width: 116, height: 116).position(place)
                 Group {
                     if isDay {
-                        Circle().fill(Color(rgb: 0xFFF1CF)).frame(width: 32, height: 32)
+                        Circle().fill(Color(rgb: 0xFFF1CF)).scaledFrame(width: 32, height: 32)
                     } else {
-                        Image(systemName: "moon.fill").font(.system(size: TextSize.display)).foregroundStyle(Color(rgb: 0xF3F1FF))
+                        Image(systemName: "moon.fill").scaledFont(TextSize.display).foregroundStyle(Color(rgb: 0xF3F1FF))
                     }
                 }
                 .position(place)
-                hill([0.88, 0.72, 0.84, 0.70]).fill(sky.bottom.mix(0x0A0D1C, by: 0.66).color)
-                hill([0.92, 0.86, 0.95, 0.84], lift: 20).fill(sky.bottom.mix(0x070912, by: 0.84).color)
+                hill([0.88, 0.72, 0.84, 0.70], width: size.width).fill(sky.bottom.mix(0x0A0D1C, by: 0.66).color)
+                hill([0.92, 0.86, 0.95, 0.84], width: size.width, lift: 20).fill(sky.bottom.mix(0x070912, by: 0.84).color)
             }
         }
     }
@@ -253,8 +255,9 @@ struct SkyOfDay: View {
     private var stars: some View {
         Canvas { context, size in
             for index in 0..<56 {
-                let x = (Double(index) * 137.5).truncatingRemainder(dividingBy: max(1, size.width))
-                let y = 6 + (Double(index) * 61.8).truncatingRemainder(dividingBy: max(1, horizon - 20))
+                // Réparties de même à toutes les largeurs, sans former de rangées.
+                let x = (Double(index) * 0.7549).truncatingRemainder(dividingBy: 1) * size.width
+                let y = 6 + (Double(index) * 0.5698).truncatingRemainder(dividingBy: 1) * max(1, horizon - 20)
                 let radius = 0.6 + Double(index % 3) * 0.35
                 context.fill(
                     Path(ellipseIn: CGRect(x: x, y: y, width: 2 * radius, height: 2 * radius)), with: .color(.white.opacity(0.7)))
@@ -262,14 +265,14 @@ struct SkyOfDay: View {
         }
     }
 
-    private func hill(_ heights: [CGFloat], lift: CGFloat = 0) -> Path {
+    private func hill(_ heights: [CGFloat], width: CGFloat, lift: CGFloat = 0) -> Path {
         Path { path in
-            let base = horizon * 1.18 + lift
+            let base = horizon * 1.18 + lift, width = max(1000, width)
             path.move(to: CGPoint(x: 0, y: base * heights[0]))
             path.addCurve(
-                to: CGPoint(x: 1000, y: base * heights[3]), control1: CGPoint(x: 260, y: base * heights[1] - 14),
-                control2: CGPoint(x: 560, y: base * heights[2] + 16))
-            path.addLine(to: CGPoint(x: 1000, y: 400))
+                to: CGPoint(x: width, y: base * heights[3]), control1: CGPoint(x: width * 0.26, y: base * heights[1] - 14),
+                control2: CGPoint(x: width * 0.56, y: base * heights[2] + 16))
+            path.addLine(to: CGPoint(x: width, y: 400))
             path.addLine(to: CGPoint(x: 0, y: 400))
             path.closeSubpath()
         }

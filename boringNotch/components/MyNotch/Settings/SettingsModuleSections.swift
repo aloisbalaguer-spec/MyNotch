@@ -58,8 +58,9 @@ struct TimersSection: View {
     ) -> some View {
         SettingsRow(title: title, detail: detail) {
             Stepper(value: value, in: range, step: value.wrappedValue >= 10 && range.upperBound > 30 ? 5 : 1) {
-                Text("\(value.wrappedValue) min").font(.system(size: TextSize.body).monospacedDigit())
+                Text("\(value.wrappedValue) min").scaledFont(TextSize.body, isMonospaced: true)
             }
+            .scaledControl()
         }
     }
 }
@@ -72,7 +73,7 @@ struct TimersExtras: View {
     private static let maximumPresets = 4
 
     var body: some View {
-        SettingsRow(title: "Details shown") {
+        SettingsRow(title: "Details shown", wraps: true) {
             ChipFlow {
                 SettingsToggleChip("Quick durations", key: .showTimerPresets)
                 SettingsToggleChip("End time", key: .showTimerEnd)
@@ -82,7 +83,7 @@ struct TimersExtras: View {
                 }
             }
         }
-        SettingsRow(title: "Quick durations", detail: "4 at most, in minutes") {
+        SettingsRow(title: "Quick durations", detail: "4 at most, in minutes", wraps: true) {
             ChipFlow {
                 ForEach(Self.presetChoices, id: \.self) { minutes in
                     let isOn = presets.contains(minutes)
@@ -92,7 +93,7 @@ struct TimersExtras: View {
                     .disabled(!isOn && presets.count >= Self.maximumPresets)
                 }
             }
-            .frame(maxWidth: 440, alignment: .trailing)
+            .chipColumn(440)
         }
     }
 }
@@ -102,7 +103,7 @@ struct TimersExtras: View {
 struct WeatherSection: View {
     var body: some View {
         WeatherPlaceRows()
-        SettingsRow(title: "Details shown") {
+        SettingsRow(title: "Details shown", wraps: true) {
             ChipFlow {
                 SettingsToggleChip("Low / high", key: .showMinMax)
                 SettingsToggleChip("Feels like", key: .showFeelsLike)
@@ -142,7 +143,7 @@ private struct WeatherPlaceRows: View {
     var body: some View {
         SettingsRow(title: "Place") {
             HStack(spacing: 8) {
-                current.font(.system(size: TextSize.body)).foregroundStyle(NotchTheme.secondary).lineLimit(1)
+                current.scaledFont(TextSize.body).foregroundStyle(NotchTheme.secondary).lineLimit(1)
                 if place != nil || followsLocation {
                     NotchCapsuleButton(title: "Forget") { weather.forgetPlace() }
                 }
@@ -165,10 +166,10 @@ private struct WeatherPlaceRows: View {
         SettingsRow(title: "Choose a city", detail: search.message) {
             TextField("City name", text: $search.query)
                 .textFieldStyle(.plain)
-                .font(.system(size: TextSize.body))
-                .padding(.horizontal, 12).padding(.vertical, 7)
+                .scaledFont(TextSize.body)
+                .scaledPadding(.horizontal, 12).scaledPadding(.vertical, 7)
                 .background(Capsule().fill(NotchTheme.tile))
-                .frame(width: 240)
+                .scaledFrame(width: 240)
         }
         .task(id: search.query) { await search.run() }
         if !search.results.isEmpty {
@@ -181,7 +182,7 @@ private struct WeatherPlaceRows: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
-            .padding(.vertical, 10)
+            .scaledPadding(.vertical, 10)
         }
     }
 }
@@ -193,15 +194,15 @@ struct BluetoothSection: View {
     @Default(.hiddenDevices) private var hidden
 
     var body: some View {
-        SettingsRow(title: "Details shown") {
+        SettingsRow(title: "Details shown", wraps: true) {
             ChipFlow {
                 SettingsToggleChip("Percentage", key: .showDeviceLevel)
                 SettingsToggleChip("Name", key: .showDeviceName)
             }
         }
-        SettingsRow(title: "Devices", detail: "Those connected now") {
+        SettingsRow(title: "Devices", detail: "Those connected now", wraps: true) {
             if bluetooth.devices.isEmpty {
-                Text("No device connected").font(.system(size: TextSize.body)).foregroundStyle(NotchTheme.secondary)
+                Text("No device connected").scaledFont(TextSize.body).foregroundStyle(NotchTheme.secondary)
             } else {
                 ChipFlow {
                     ForEach(bluetooth.devices) { device in
@@ -211,7 +212,7 @@ struct BluetoothSection: View {
                         }
                     }
                 }
-                .frame(maxWidth: 440, alignment: .trailing)
+                .chipColumn(440)
             }
         }
         .task { await bluetooth.refresh() }
@@ -233,19 +234,19 @@ struct AppsSection: View {
     var body: some View {
         SettingsRow(title: "Apps shown", detail: "Click an app to add or remove it") {
             Text("\(chosen.count) of \(NotchApp.maximum)")
-                .font(.system(size: TextSize.body).monospacedDigit()).foregroundStyle(NotchTheme.secondary)
+                .scaledFont(TextSize.body, isMonospaced: true).foregroundStyle(NotchTheme.secondary)
         }
         SettingsRow(title: "Search") {
             TextField("App name", text: $query)
-                .textFieldStyle(.plain).font(.system(size: TextSize.body))
-                .padding(.horizontal, 12).padding(.vertical, 7)
+                .textFieldStyle(.plain).scaledFont(TextSize.body)
+                .scaledPadding(.horizontal, 12).scaledPadding(.vertical, 7)
                 .background(Capsule().fill(NotchTheme.tile))
-                .frame(width: 240)
+                .scaledFrame(width: 240)
         }
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 6)], spacing: 6) {
             ForEach(results) { app in cell(app) }
         }
-        .padding(.vertical, 12)
+        .scaledPadding(.vertical, 12)
         .overlay { if installed == nil { ProgressView().controlSize(.small) } }
         .task { if installed == nil { installed = await Task.detached { NotchApp.installed() }.value } }
     }
@@ -257,8 +258,8 @@ struct AppsSection: View {
             chosen = isOn ? chosen.filter { $0 != app.id } : chosen + [app.id]
         } label: {
             VStack(spacing: 4) {
-                Image(nsImage: app.icon).resizable().frame(width: 40, height: 40)
-                Text(verbatim: app.name).font(.system(size: TextSize.caption)).lineLimit(1)
+                Image(nsImage: app.icon).resizable().scaledFrame(width: 40, height: 40)
+                Text(verbatim: app.name).scaledFont(TextSize.caption).lineLimit(1)
             }
             .padding(6)
             .frame(maxWidth: .infinity)
@@ -279,7 +280,7 @@ struct AppsSection: View {
 
 struct NotesSection: View {
     var body: some View {
-        SettingsRow(title: "What to show", detail: "Your notes stay on this Mac") {
+        SettingsRow(title: "What to show", detail: "Your notes stay on this Mac", wraps: true) {
             ChipFlow {
                 SettingsToggleChip("Free text", key: .showNoteText)
                 SettingsToggleChip("Tasks", key: .showNoteTasks)

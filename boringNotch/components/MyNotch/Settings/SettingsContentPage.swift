@@ -82,7 +82,7 @@ private struct StopwatchExtras: View {
     var body: some View {
         SettingsTitle("Stopwatch")
         SettingsRow(title: "Show this tab") { ModuleToggle(module: .stopwatch) }
-        SettingsRow(title: "Details shown") {
+        SettingsRow(title: "Details shown", wraps: true) {
             ChipFlow {
                 SettingsToggleChip("Laps", key: .showLaps)
                 SettingsToggleChip("Hundredths", key: .showHundredths)
@@ -116,14 +116,14 @@ private struct MusicSection: View {
     ]
 
     var body: some View {
-        SettingsRow(title: "Details shown") {
+        SettingsRow(title: "Details shown", wraps: true) {
             ChipFlow {
                 SettingsToggleChip("Album", key: .showAlbumName)
                 SettingsToggleChip("Lyrics", key: .enableLyrics)
                 SettingsToggleChip("Elapsed time", key: .showTrackTime)
             }
         }
-        SettingsRow(title: "Buttons", detail: "5 at most, with play") {
+        SettingsRow(title: "Buttons", detail: "5 at most, with play", wraps: true) {
             ChipFlow {
                 ForEach(Self.order.filter { $0 != .playPause }) { button in
                     SettingsChip(
@@ -133,7 +133,7 @@ private struct MusicSection: View {
                     .disabled(!slots.contains(button) && Self.count(slots) >= MusicControlButton.maxSlotCount)
                 }
             }
-            .frame(maxWidth: 460, alignment: .trailing)
+            .chipColumn(460)
         }
     }
 
@@ -178,7 +178,7 @@ private struct CalendarSection: View {
     @ObservedObject private var calendarManager = CalendarManager.shared
 
     var body: some View {
-        SettingsRow(title: "Details shown") {
+        SettingsRow(title: "Details shown", wraps: true) {
             ChipFlow {
                 SettingsToggleChip("Time", key: .showEventHours)
                 SettingsToggleChip("Place", key: .showEventPlace)
@@ -216,7 +216,7 @@ private struct CalendarSources: View {
 
     var body: some View {
         let status = EKEventStore.authorizationStatus(for: type)
-        return SettingsRow(title: title, detail: status == .fullAccess ? nil : "Access not allowed") {
+        return SettingsRow(title: title, detail: status == .fullAccess ? nil : "Access not allowed", wraps: true) {
             if status == .fullAccess {
                 ChipFlow {
                     ForEach(calendars, id: \.id) { calendar in
@@ -226,7 +226,7 @@ private struct CalendarSources: View {
                         }
                     }
                 }
-                .frame(maxWidth: 440, alignment: .trailing)
+                .chipColumn(440)
             } else {
                 NotchCapsuleButton(title: "Allow access") {
                     if status == .notDetermined {

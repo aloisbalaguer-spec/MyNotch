@@ -94,12 +94,12 @@ struct SearchButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 7) {
-                Image(systemName: "magnifyingglass").font(.system(size: TextSize.caption, weight: .semibold))
-                Text("Search").font(.system(size: TextSize.body))
-                Text(verbatim: "⌘F").font(.system(size: TextSize.body)).opacity(0.6)
+                Image(systemName: "magnifyingglass").scaledFont(TextSize.caption, weight: .semibold)
+                Text("Search").scaledFont(TextSize.body)
+                Text(verbatim: "⌘F").scaledFont(TextSize.body).opacity(0.6)
             }
             .foregroundStyle(NotchTheme.secondary)
-            .padding(.horizontal, 13).frame(height: 29)
+            .scaledPadding(.horizontal, 13).scaledFrame(height: 29)
             .background(Capsule().fill(NotchTheme.tile))
             .contentShape(Capsule())
         }
@@ -111,6 +111,7 @@ struct SettingsSearch: View {
     let motion: SettingsMotion
     let onOpen: (SettingsPage, SettingsEntry) -> Void
 
+    @Environment(\.settingsScale) private var scale
     @State private var query = ""
     @State private var selection = 0
     @FocusState private var isFocused: Bool
@@ -136,11 +137,11 @@ struct SettingsSearch: View {
                         .onKeyPress(.downArrow) { move(1, results.count) }
                         .onKeyPress(.upArrow) { move(-1, results.count) }
                 }
-                .font(.system(size: TextSize.large))
-                .padding(.horizontal, 18).frame(height: 56)
+                .scaledFont(TextSize.large)
+                .scaledPadding(.horizontal, 18).scaledFrame(height: 56)
                 SettingsStyle.line.frame(height: 1)
                 if results.isEmpty {
-                    Text("No setting found").foregroundStyle(NotchTheme.secondary).frame(height: 72)
+                    Text("No setting found").foregroundStyle(NotchTheme.secondary).scaledFrame(height: 72)
                 } else {
                     list(results)
                 }
@@ -149,7 +150,8 @@ struct SettingsSearch: View {
             .clipShape(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
             .overlay { RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).strokeBorder(.white.opacity(0.14)) }
             .shadow(color: .black.opacity(0.5), radius: 40, y: 18)
-            .frame(width: 600)
+            .scaledFrame(maxWidth: 600)
+            .padding(.horizontal, 30)
             .padding(.top, 84)
         }
         .onChange(of: query) { selection = 0 }
@@ -168,7 +170,7 @@ struct SettingsSearch: View {
                 .padding(8)
             }
             .scrollIndicators(.never)
-            .frame(maxHeight: min(CGFloat(results.count) * 54 + 14, 360))
+            .frame(maxHeight: min(CGFloat(results.count) * 54 + 14, 360) * scale)
             .onChange(of: selection) { if results.indices.contains(selection) { reader.scrollTo(results[selection].id) } }
         }
     }
@@ -178,12 +180,12 @@ struct SettingsSearch: View {
             HStack(spacing: 13) {
                 PageBadge(icon: entry.page.icon)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(entry.title).font(.system(size: TextSize.title, weight: .medium))
-                    Text(entry.page.label).font(.system(size: TextSize.body)).foregroundStyle(NotchTheme.secondary)
+                    Text(entry.title).scaledFont(TextSize.title, weight: .medium)
+                    Text(entry.page.label).scaledFont(TextSize.body).foregroundStyle(NotchTheme.secondary)
                 }
                 Spacer()
             }
-            .padding(.horizontal, 10).frame(height: 52)
+            .scaledPadding(.horizontal, 10).scaledFrame(height: 52)
             .background(RoundedRectangle(cornerRadius: Radius.block).fill(.white.opacity(isSelected ? 0.09 : 0)))
             .contentShape(Rectangle())
         }

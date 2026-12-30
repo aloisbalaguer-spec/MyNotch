@@ -39,7 +39,7 @@ struct ModuleToggle: View {
 
     var body: some View {
         Toggle(isOn: Binding(get: { enabledModules.contains(module) }, set: module.setShown)) { Text(module.label) }
-            .labelsHidden().toggleStyle(.switch)
+            .labelsHidden().toggleStyle(.switch).scaledControl()
     }
 }
 
@@ -63,7 +63,7 @@ struct TabBarPage: View {
         }
         SettingsCard {
             SettingsTitle("Tabs shown")
-            TabStrip(onOpen: onOpen).padding(.vertical, 12)
+            TabStrip(onOpen: onOpen).scaledPadding(.vertical, 12)
         }
         MoreOptions(count: 2) {
             SettingsRow(title: "Icon color") {
@@ -152,8 +152,9 @@ struct ClosedPage: View {
         MoreOptions(count: extraCount) {
             SettingsRow(title: "Hide after pausing") {
                 Stepper(value: $waitInterval, in: 0...10, step: 1) {
-                    Text("\(Int(waitInterval)) s").font(.system(size: TextSize.body).monospacedDigit())
+                    Text("\(Int(waitInterval)) s").scaledFont(TextSize.body, isMonospaced: true)
                 }
+                .scaledControl()
             }
             SettingsSwitch(title: "Announce track changes", isOn: $enableSneakPeek)
             SettingsToggle("Animated face when nothing is shown", key: .showNotHumanFace)
@@ -301,19 +302,19 @@ private struct ProfileRow: View {
                 }
             } label: {
                 Image(systemName: profile.icon)
-                    .font(.system(size: TextSize.title, weight: .semibold))
+                    .scaledFont(TextSize.title, weight: .semibold)
                     .foregroundStyle(.tint)
-                    .frame(width: 32, height: 32)
+                    .scaledFrame(width: 32, height: 32)
                     .background(RoundedRectangle(cornerRadius: Radius.small).fill(.tint.opacity(0.15)))
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Icon"))
             TextField("Name", text: $name)
                 .textFieldStyle(.plain)
-                .font(.system(size: TextSize.title, weight: .medium))
+                .scaledFont(TextSize.title, weight: .medium)
                 .focused($isEditing)
                 .onSubmit { isEditing = false }
-                .frame(maxWidth: 260)
+                .scaledFrame(maxWidth: 260)
             Spacer()
             if isActive {
                 SettingsChip(title: Text("Active"), isOn: true) {}.allowsHitTesting(false)
@@ -324,7 +325,7 @@ private struct ProfileRow: View {
                 NotchCapsuleButton(title: "Activate") { NotchProfiles.activate(profile.id) }
             }
         }
-        .frame(minHeight: SettingsStyle.rowHeight)
+        .scaledFrame(minHeight: SettingsStyle.rowHeight)
         .overlay(alignment: .bottom) { SettingsStyle.line.frame(height: 1) }
         .onAppear { name = profile.name }
         .onChange(of: isEditing) { if !isEditing { rename() } }

@@ -198,19 +198,21 @@ struct PreviewMetrics: Equatable {
 
     private static let compactHeight: CGFloat = 176
     /// Feux de la fenêtre et bouton de retour, à gauche ; autant à droite pour rester centré.
-    private static let buttonSpace: CGFloat = 186
+    private var buttonSpace: CGFloat { SettingsScale.isNarrow(window) ? 124 : 84 + 102 * scale }
+    private var scale: CGFloat { SettingsScale.value(for: window) }
     private static let noticeWidth: CGFloat = 440
+    private static let closedWidth: CGFloat = 340
 
     /// Dans une petite fenêtre, l'aperçu laisse la place aux boutons et aux réglages.
     var fullScale: CGFloat {
         guard open.height > 0 else { return 0.84 }
-        return min(0.84, max(0.45, min(window.height * 0.42 / open.height, fitting(open.width))))
+        return min(0.84 * scale, max(0.45, min(window.height * 0.42 / open.height, fitting(open.width))))
     }
 
-    private func fitting(_ width: CGFloat) -> CGFloat { (window.width - 2 * Self.buttonSpace) / width }
+    private func fitting(_ width: CGFloat) -> CGFloat { (window.width - 2 * buttonSpace) / width }
 
     func height(_ page: SettingsPage) -> CGFloat {
-        page.previewShape == .open ? open.height * fullScale + 20 : Self.compactHeight
+        page.previewShape == .open ? open.height * fullScale + 20 : Self.compactHeight * scale
     }
 
     func shrinkRange(_ page: SettingsPage) -> CGFloat {
@@ -222,8 +224,8 @@ struct PreviewMetrics: Equatable {
         let used = shrinks ? min(max(offset, 0), range) : 0
         switch page.previewShape {
         case .open: return (height(page) - used, fullScale * (1 - 0.5 * used / range))
-        case .closed: return (height(page), 1.6)
-        case .notice: return (height(page), min(1.25, max(0.8, fitting(Self.noticeWidth))))
+        case .closed: return (height(page), min(1.6 * scale, fitting(Self.closedWidth)))
+        case .notice: return (height(page), min(1.25 * scale, max(0.8, fitting(Self.noticeWidth))))
         }
     }
 }

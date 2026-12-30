@@ -12,13 +12,14 @@ import Sparkle
 
 class SettingsWindowController: NSWindowController {
     static let shared = SettingsWindowController()
+    static let frameName = "MyNotchSettings"
     private var updaterController: SPUStandardUpdaterController?
     /// Le mouvement de la fenêtre ouverte.
     private(set) var motion = SettingsMotion()
     
     private init() {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 900, height: 720),
+            contentRect: NSRect(origin: .zero, size: SettingsScale.baseWindow),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
@@ -56,6 +57,8 @@ class SettingsWindowController: NSWindowController {
         // Configure window to be a standard document-style window
         window.isRestorable = true
         window.identifier = NSUserInterfaceItemIdentifier("MyNotchSettingsWindow")
+        // La fenêtre se rouvre à la dernière taille choisie.
+        window.setFrameAutosaveName(Self.frameName)
         
         // Handle window closing
         window.delegate = self
@@ -77,8 +80,15 @@ class SettingsWindowController: NSWindowController {
         
         // Contenu créé à l'ouverture et libéré à la fermeture : rien ne tourne fenêtre fermée.
         motion = SettingsMotion()
-        window?.contentView = NSHostingView(
-            rootView: SettingsView(updaterController: updaterController, motion: motion))
+        let settings = NSHostingView(rootView: SettingsView(updaterController: updaterController, motion: motion))
+        // Dans une vue simple : posé directement sur la fenêtre, SwiftUI la redimensionne et ajoute la barre de titre à chaque fois.
+        settings.sizingOptions = []
+        settings.autoresizingMask = [.width, .height]
+        let content = NSView(frame: NSRect(origin: .zero, size: window?.contentLayoutRect.size ?? SettingsScale.baseWindow))
+        settings.frame = content.bounds
+        content.addSubview(settings)
+        window?.contentView = content
+        window?.contentMinSize = SettingsScale.minimumWindow
         
         // Show the window with proper ordering
         window?.orderFrontRegardless()

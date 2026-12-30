@@ -60,6 +60,8 @@ struct OpenNotchPreview: View {
             }
         }
         .fixedSize()
+        // La vraie encoche ne suit pas la taille de cette fenêtre.
+        .environment(\.settingsScale, 1)
         .accessibilityHidden(true)
     }
 }
@@ -189,7 +191,8 @@ private struct PreviewStage<Preview: View>: View {
             StageBackground()
             preview.scaleEffect(stage.scale, anchor: .top)
         }
-        .frame(maxWidth: .infinity)
+        // L'encoche, dessinée à sa vraie taille, ne doit pas élargir la fenêtre.
+        .frame(minWidth: 0, maxWidth: .infinity)
         .frame(height: stage.height, alignment: .top)
         .clipped()
     }

@@ -25,7 +25,13 @@ enum MosaicGrid {
     /// Les tuiles ; les réglages d'un onglet s'ouvrent depuis son icône.
     static let tiles: [SettingsPage] = [.style, .tabBar] + wide + small
 
-    static func frame(_ page: SettingsPage, in size: CGSize) -> CGRect {
+    static func frame(_ page: SettingsPage, in window: CGSize) -> CGRect {
+        let scale = SettingsScale.value(for: window)
+        return frame(page, unscaled: CGSize(width: window.width / scale, height: window.height / scale))
+            .applying(CGAffineTransform(scaleX: scale, y: scale))
+    }
+
+    private static func frame(_ page: SettingsPage, unscaled size: CGSize) -> CGRect {
         let width = max(0, size.width - insets.leading - insets.trailing)
         let room = max(0, size.height - insets.top - insets.bottom - tabsHeight - 3 * gap)
         let style = room * shares.style, wideHeight = room * shares.wide
@@ -41,9 +47,10 @@ enum MosaicGrid {
         if case .module(let module) = page {
             let modules = TabArrangement.current.all
             let cell = TabStrip.cell(width: width - 2 * tabsPadding, count: modules.count)
+            let icon = TabStrip.iconSize(cell: cell)
             return CGRect(
-                x: insets.leading + tabsPadding + cell * CGFloat(modules.firstIndex(of: module) ?? 0) + (cell - TabStrip.iconSize) / 2,
-                y: tabsTop + tabsTitleHeight + 6, width: TabStrip.iconSize, height: TabStrip.iconSize)
+                x: insets.leading + tabsPadding + cell * CGFloat(modules.firstIndex(of: module) ?? 0) + (cell - icon) / 2,
+                y: tabsTop + tabsTitleHeight + 6, width: icon, height: icon)
         }
         return page == .style
             ? CGRect(x: insets.leading, y: insets.top, width: width, height: style)
@@ -80,8 +87,8 @@ struct SettingsMosaic: View {
     private func tile(_ page: SettingsPage, _ size: CGSize) -> some View {
         switch page {
         case .style: LargeTile(page: page) { StyleTile(size: size) }
-        case .closed: LargeTile(page: page) { ClosedTile() }
-        case .alerts: LargeTile(page: page) { AlertsTile() }
+        case .closed: LargeTile(page: page) { ClosedTile(size: size) }
+        case .alerts: LargeTile(page: page) { AlertsTile(size: size) }
         default: SmallTile(page: page)
         }
     }
@@ -95,18 +102,19 @@ private struct TabsTile: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Tabs").font(.system(size: TextSize.title, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                    Text("Tabs").scaledFont(TextSize.title, weight: .semibold).accessibilityAddTraits(.isHeader)
                     Text("Drag to arrange, − or + to hide or show, click to set up")
-                        .font(.system(size: TextSize.body)).foregroundStyle(NotchTheme.secondary)
+                        .scaledFont(TextSize.body).foregroundStyle(NotchTheme.secondary)
+                        .lineLimit(1).minimumScaleFactor(0.75)
                 }
                 Spacer()
                 NotchCapsuleButton(title: "Bar appearance") { onOpen(.tabBar) }
             }
-            .frame(height: MosaicGrid.tabsTitleHeight, alignment: .center)
+            .scaledFrame(height: MosaicGrid.tabsTitleHeight)
             TabStrip(onOpen: onOpen)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, MosaicGrid.tabsPadding)
+        .scaledPadding(.horizontal, MosaicGrid.tabsPadding)
         .background(SettingsStyle.card, in: RoundedRectangle(cornerRadius: MosaicGrid.radius, style: .continuous))
     }
 }
@@ -139,9 +147,9 @@ private struct LargeTile<Content: View>: View {
         Color.clear
             .overlay { content().accessibilityHidden(true) }
             .overlay(alignment: .bottomLeading) {
-                Text(page.label).font(.system(size: TextSize.title, weight: .semibold))
+                Text(page.label).scaledFont(TextSize.title, weight: .semibold)
                     .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
-                    .padding(.horizontal, 15).padding(.bottom, 11)
+                    .scaledPadding(.horizontal, 15).scaledPadding(.bottom, 11)
             }
             .clipped()
     }
@@ -154,10 +162,10 @@ private struct SmallTile: View {
 
     var body: some View {
         VStack(spacing: 5) {
-            Image(systemName: page.icon).font(.system(size: TextSize.title, weight: .semibold)).frame(height: 18)
-            Text(label).font(.system(size: TextSize.body, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
+            Image(systemName: page.icon).scaledFont(TextSize.title, weight: .semibold).scaledFrame(height: 18)
+            Text(label).scaledFont(TextSize.body, weight: .semibold).lineLimit(1).minimumScaleFactor(0.75)
         }
-        .padding(.horizontal, 6)
+        .scaledPadding(.horizontal, 6)
     }
 }
 
@@ -176,7 +184,7 @@ private struct StyleTile: View {
         ZStack(alignment: .top) {
             StageBackground()
             OpenNotchPreview(vm: vm, size: open)
-                .scaleEffect(min(size.width * 0.88 / open.width, (size.height - 46) / height), anchor: .top)
+                .scaleEffect(min(size.width * 0.88 / open.width, (size.height - 18) / height), anchor: .top)
                 .frame(width: size.width, height: size.height, alignment: .top)
         }
         .allowsHitTesting(false)
@@ -184,31 +192,72 @@ private struct StyleTile: View {
 }
 
 private struct ClosedTile: View {
+    let size: CGSize
+
+    /// Encoche fermée la plus large, avec ses deux côtés occupés.
+    private static let widest: CGFloat = 340
     @StateObject private var vm = SettingsPreviewModel.make()
 
     var body: some View {
         ZStack(alignment: .top) {
             StageBackground()
             ClosedNotchPreview(vm: vm)
+                .scaleEffect(min(2.2, size.width * 0.85 / Self.widest, max(1, size.height / 110)), anchor: .top)
         }
         .allowsHitTesting(false)
     }
 }
 
+/// Des exemples des annonces activées, autant que la tuile peut en montrer.
 private struct AlertsTile: View {
+    let size: CGSize
+
     @Default(.eventNoticeLead) private var lead
+    @Default(.showEventNotice) private var showsEvent
+    @Default(.showTimerNotice) private var showsTimer
+    @Default(.showBluetoothNotice) private var showsBluetooth
+    @Default(.showRainNotice) private var showsRain
+    @Default(.showLowBatteryNotice) private var showsLowBattery
+    @Environment(\.settingsScale) private var scale
+
+    private static let rowHeight: CGFloat = 42
+    private static let gap: CGFloat = 8
+    private static let titleSpace: CGFloat = 38
+
+    private struct Example: Identifiable {
+        let id: String
+        let value: Text
+    }
+
+    private var examples: [Example] {
+        [
+            showsEvent ? Example(id: "Upcoming event", value: Text("In \(lead) min")) : nil,
+            showsTimer ? Example(id: "Timer finished", value: Text(verbatim: "25 min")) : nil,
+            showsBluetooth ? Example(id: "Bluetooth device connected", value: Text(verbatim: "80 %")) : nil,
+            showsRain ? Example(id: "Rain within the hour", value: Text("In \(15) min")) : nil,
+            showsLowBattery ? Example(id: "Low battery", value: Text(verbatim: "20 %")) : nil,
+        ].compactMap { $0 }
+    }
+
+    private var room: Int {
+        max(1, Int((size.height / scale - Self.titleSpace) / (Self.rowHeight + Self.gap)))
+    }
 
     var body: some View {
-        HStack(spacing: 10) {
-            Capsule().fill(.tint).frame(width: 4, height: 20)
-            Text("Upcoming event").lineLimit(1)
-            Spacer(minLength: 8)
-            Text("In \(lead) min").foregroundStyle(NotchTheme.secondary).fixedSize()
+        VStack(spacing: Self.gap * scale) {
+            ForEach(examples.prefix(room)) { example in
+                HStack(spacing: 10) {
+                    Capsule().fill(.tint).scaledFrame(width: 4, height: 20)
+                    Text(LocalizedStringKey(example.id)).lineLimit(1).minimumScaleFactor(0.8)
+                    Spacer(minLength: 8)
+                    example.value.foregroundStyle(NotchTheme.secondary).fixedSize()
+                }
+                .scaledFont(TextSize.body, weight: .semibold)
+                .scaledPadding(.horizontal, 14).scaledFrame(height: Self.rowHeight)
+                .background(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).fill(.black))
+            }
         }
-        .font(.system(size: TextSize.body, weight: .semibold))
-        .padding(.horizontal, 14).frame(height: 42)
-        .background(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).fill(.black))
-        .padding(14)
+        .scaledPadding(.all, 14)
         .frame(maxHeight: .infinity, alignment: .top)
     }
 }

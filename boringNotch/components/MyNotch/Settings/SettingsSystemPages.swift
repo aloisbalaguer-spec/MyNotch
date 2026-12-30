@@ -36,7 +36,7 @@ struct AlertsPage: View {
             SettingsToggle("Rain within the hour", key: .showRainNotice)
             SettingsRow(title: "Volume and brightness", detail: "Replaces the macOS display") {
                 if isAccessibilityAuthorized {
-                    Toggle("Volume and brightness", isOn: $hudReplacement).labelsHidden().toggleStyle(.switch)
+                    Toggle("Volume and brightness", isOn: $hudReplacement).labelsHidden().toggleStyle(.switch).scaledControl()
                 } else {
                     NotchCapsuleButton(title: "Allow accessibility") {
                         XPCHelperClient.shared.requestAccessibilityAuthorization()
@@ -109,15 +109,15 @@ struct GeneralPage: View {
             SettingsToggle("Menu bar icon", key: .menubarIcon)
 
             SettingsTitle("Shortcuts")
-            SettingsRow(title: "Open or close the notch") { KeyboardShortcuts.Recorder(for: .toggleNotchOpen) }
+            SettingsRow(title: "Open or close the notch") { KeyboardShortcuts.Recorder(for: .toggleNotchOpen).scaledControl() }
             SettingsRow(title: "Show the current track", detail: "Under the notch, for a few seconds") {
-                KeyboardShortcuts.Recorder(for: .toggleSneakPeek)
+                KeyboardShortcuts.Recorder(for: .toggleSneakPeek).scaledControl()
             }
             if let updater { UpdaterSettingsView(updater: updater) }
 
             SettingsTitle("About")
             SettingsRow(title: "MyNotch", detail: "Based on Boring Notch by TheBoredTeam, GPL-3.0 license") {
-                Text(verbatim: appVersion).font(.system(size: TextSize.body)).foregroundStyle(NotchTheme.secondary)
+                Text(verbatim: appVersion).scaledFont(TextSize.body).foregroundStyle(NotchTheme.secondary)
             }
         }
         MoreOptions(count: 8) {

@@ -37,7 +37,7 @@ struct SettingsView: View {
         ZStack(alignment: .topLeading) {
             SettingsMosaic(motion: motion, size: size, onOpen: open)
                 .overlay(alignment: .topTrailing) {
-                    SearchButton { motion.isSearching = true }.padding(.trailing, 26).padding(.top, 11)
+                    SearchButton { motion.isSearching = true }.scaledPadding(.trailing, 26).scaledPadding(.top, 11)
                 }
                 .modifier(HomeRecede(motion: motion))
             SettingsPageLayer(motion: motion, metrics: metrics, updater: updaterController?.updater, onOpen: open)
@@ -56,9 +56,9 @@ struct SettingsView: View {
         .tint(notchAccent.color)
         .environment(\.notchAccent, notchAccent.color)
         .environment(motion)
+        .settingsScale(for: size)
         .preferredColorScheme(.dark)
         .ignoresSafeArea()
-        .frame(minWidth: 820, minHeight: 560)
     }
 
     private var shortcuts: some View {
@@ -166,9 +166,9 @@ private struct SettingsPageLayer: View {
                 StageButton(icon: "chevron.left", title: "Settings") { motion.close() }.padding(.leading, 84)
                 Spacer()
                 StageButton(icon: "magnifyingglass", title: "Search") { motion.isSearching = true }
-                    .padding(.trailing, 14)
+                    .scaledPadding(.trailing, 14)
             }
-            .padding(.top, 9)
+            .scaledPadding(.top, 9)
         }
         .background(SettingsStyle.background)
     }
@@ -190,21 +190,23 @@ private struct SettingsPageContent: View {
     let updater: SPUUpdater?
     let onOpen: (SettingsPage) -> Void
 
+    @Environment(\.settingsScale) private var scale
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 12 * scale) {
             HStack(spacing: 11) {
                 if case .module(let module) = page {
                     ModuleBadge(module: module)
                 } else {
                     PageBadge(icon: page.icon)
                 }
-                Text(page.label).font(.system(size: TextSize.large, weight: .bold))
+                Text(page.label).scaledFont(TextSize.large, weight: .bold)
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             content
         }
-        .padding(.top, 22)
+        .scaledPadding(.top, 22)
     }
 
     @ViewBuilder
@@ -231,17 +233,18 @@ private struct PageScrollView<Content: View>: View {
 
     @Default(.settingsSoftness) private var softness
     @Default(.settingsPreviewShrink) private var shrinks
+    @Environment(\.settingsScale) private var scale
 
     var body: some View {
         let scroll = motion.scroll
         ScrollView(.vertical) {
             VStack(spacing: 0) {
                 Color.clear.frame(height: metrics.height(motion.page))
-                content().frame(maxWidth: SettingsStyle.columnWidth)
+                content().scaledFrame(maxWidth: SettingsStyle.columnWidth)
             }
             .frame(maxWidth: .infinity)
-            .padding(.horizontal, 30)
-            .padding(.bottom, 40)
+            .scaledPadding(.horizontal, 30)
+            .scaledPadding(.bottom, 40)
             .coordinateSpace(name: SettingsView.pageSpace)
             .background(ScrollViewFinder(scroller: scroll.scroller))
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView(axis: .vertical)) } action: { frame in
@@ -252,7 +255,7 @@ private struct PageScrollView<Content: View>: View {
         .scrollIndicators(.never)
         .scrollBounceBehavior(.basedOnSize)
         .scrollTargetBehavior(
-            RowMagnetBehavior(isEnabled: softness == .magnetic, rowHeight: SettingsStyle.rowHeight)
+            RowMagnetBehavior(isEnabled: softness == .magnetic, rowHeight: SettingsStyle.rowHeight * scale)
         )
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { scroll.viewportHeight = $0 }
         .environment(
@@ -272,7 +275,7 @@ private struct TopFade: View {
         LinearGradient(
             colors: [SettingsStyle.background, SettingsStyle.background.opacity(0)], startPoint: .top, endPoint: .bottom
         )
-        .frame(height: 34)
+        .scaledFrame(height: 34)
         .opacity(fades ? min(1, max(0, offset) / 40) : 0)
         .padding(.top, metrics.stage(motion.page, offset: offset, shrinks: shrinks).height)
         .allowsHitTesting(false)
@@ -288,7 +291,7 @@ private struct BottomFade: View {
             colors: [SettingsStyle.background.opacity(0), SettingsStyle.background],
             startPoint: .top, endPoint: .bottom
         )
-        .frame(height: 44)
+        .scaledFrame(height: 44)
         .frame(maxHeight: .infinity, alignment: .bottom)
         .opacity(fades ? min(1, motion.scroll.remaining / 40) : 0)
         .allowsHitTesting(false)
@@ -300,16 +303,20 @@ private struct StageButton: View {
     let title: LocalizedStringKey
     let action: () -> Void
 
+    @Environment(\.isSettingsNarrow) private var isNarrow
+
     var body: some View {
         Button(action: action) {
             HStack(spacing: 5) {
-                Image(systemName: icon).font(.system(size: TextSize.caption, weight: .bold))
-                Text(title).font(.system(size: TextSize.body, weight: .semibold))
+                Image(systemName: icon).scaledFont(TextSize.caption, weight: .bold)
+                if !isNarrow { Text(title).scaledFont(TextSize.body, weight: .semibold) }
             }
-            .padding(.horizontal, 12).frame(height: 28)
+            .scaledPadding(.horizontal, 12).scaledFrame(height: 28)
             .background(Capsule().fill(Color(rgb: 0x0A0C12).opacity(0.5)))
             .contentShape(Capsule())
         }
         .buttonStyle(NotchPressStyle())
+        .accessibilityLabel(Text(title))
+        .help(Text(title))
     }
 }
