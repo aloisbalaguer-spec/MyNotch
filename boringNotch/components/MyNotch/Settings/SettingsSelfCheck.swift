@@ -13,10 +13,12 @@ import SwiftUI
 extension NotchSelfCheck {
     private static let checkSize = CGSize(width: 900, height: 720)
 
-    private static func openSettings(_ motion: SettingsMotion, at origin: CGPoint? = nil) async -> (NSWindow, NSView) {
+    private static func openSettings(
+        _ motion: SettingsMotion, at origin: CGPoint? = nil, size: CGSize = checkSize
+    ) async -> (NSWindow, NSView) {
         BoringViewCoordinator.shared.currentView = NotchViews.enabled.first ?? .music
         let window = NSWindow(
-            contentRect: CGRect(origin: origin ?? NSScreen.main?.visibleFrame.origin ?? .zero, size: checkSize),
+            contentRect: CGRect(origin: origin ?? NSScreen.main?.visibleFrame.origin ?? .zero, size: size),
             styleMask: .borderless, backing: .buffered, defer: false)
         // À l'écran mais invisible : macOS n'anime pas toujours une fenêtre placée hors écran.
         window.alphaValue = origin == nil ? 0 : 1
@@ -29,6 +31,31 @@ extension NotchSelfCheck {
         sampleEvents()
         await pause(0.4)
         return (window, host)
+    }
+
+    /// La plus petite fenêtre, celle d'origine, un MacBook en plein écran et un grand écran.
+    static let checkSizes: [(name: String, size: CGSize)] = [
+        ("mini", CGSize(width: 820, height: 560)), ("normal", checkSize), ("large", CGSize(width: 1470, height: 900)),
+        ("geant", CGSize(width: 1920, height: 1080)),
+    ]
+
+    /// Les mêmes pages à toutes les tailles de fenêtre.
+    static func photographSizes() async {
+        for (name, size) in checkSizes {
+            let motion = SettingsMotion()
+            let (window, _) = await openSettings(motion, at: CGPoint(x: -6000, y: -4000), size: size)
+            photo([window], "\(name)-accueil")
+            for page in [SettingsPage.module(.music), .closed, .alerts, .profiles] {
+                if case .module(let module) = page { SettingsView.show(module) }
+                motion.open(page)
+                await pause(0.8)
+                photo([window], "\(name)-\(page.id)")
+                motion.close()
+                await pause(0.5)
+            }
+            window.orderOut(nil)
+            window.contentView = nil
+        }
     }
 
     /// Hors écran : le vrai verre n'apparaît que sur une photo de fenêtre visible.
