@@ -38,26 +38,18 @@ struct ModuleToggle: View {
     @EnabledModules private var enabledModules
 
     var body: some View {
-        Toggle(isOn: Binding(get: { enabledModules.contains(module) }, set: show)) { Text(module.label) }
+        Toggle(isOn: Binding(get: { enabledModules.contains(module) }, set: module.setShown)) { Text(module.label) }
             .labelsHidden().toggleStyle(.switch)
-    }
-
-    private func show(_ isShown: Bool) {
-        Defaults[module.visibilityKey] = isShown
-        let coordinator = BoringViewCoordinator.shared
-        // L'aperçu et l'encoche ne restent pas sur un onglet retiré.
-        let enabled = NotchViews.enabled
-        if !enabled.contains(coordinator.currentView), let first = enabled.first { coordinator.currentView = first }
     }
 }
 
 struct TabBarPage: View {
+    let onOpen: (SettingsPage) -> Void
+
     @Default(.tabBarStyle) private var tabBarStyle
     @Default(.glassClarity) private var glassClarity
     @Default(.glassTint) private var glassTint
     @Default(.tabIconColor) private var tabIconColor
-    @Default(.moduleOrder) private var order
-    @Default(.timeTools) private var timeTools
     @ObservedObject private var coordinator = BoringViewCoordinator.shared
 
     /// Le verre et ses icônes n'existent que sous l'encoche.
@@ -69,7 +61,10 @@ struct TabBarPage: View {
             percent("Transparency", detail: "Of the bar and of announcements under the notch", $glassClarity)
             percent("Black", detail: "Darkens the glass", $glassTint)
         }
-        SettingsCard { tabs }
+        SettingsCard {
+            SettingsTitle("Tabs shown")
+            TabStrip(onOpen: onOpen).padding(.vertical, 12)
+        }
         MoreOptions(count: 2) {
             SettingsRow(title: "Icon color") {
                 AccentDots(selection: tabIconColor) { if let color = $0 { tabIconColor = color } }
@@ -81,25 +76,6 @@ struct TabBarPage: View {
         }
     }
 
-    @ViewBuilder
-    private var tabs: some View {
-        SettingsTitle("Tabs shown")
-        let modules = NotchViews.available(order: order, tools: timeTools)
-        ForEach(Array(modules.enumerated()), id: \.element) { index, module in
-            HStack(spacing: 10) {
-                ModuleBadge(module: module)
-                Text(module.label).font(.system(size: 14.5, weight: .medium))
-                Spacer()
-                move("chevron.up", "Move up", index, to: index - 1, count: modules.count)
-                move("chevron.down", "Move down", index, to: index + 1, count: modules.count)
-                ModuleToggle(module: module).padding(.leading, 6)
-            }
-            .frame(minHeight: SettingsStyle.rowHeight)
-            .overlay(alignment: .bottom) { SettingsStyle.line.frame(height: 1) }
-        }
-        .animation(.timingCurve(0.22, 0.8, 0.24, 1, duration: 0.3), value: modules)
-    }
-
     private func percent(
         _ title: LocalizedStringKey, detail: LocalizedStringKey, _ value: Binding<Double>
     ) -> some View {
@@ -107,19 +83,6 @@ struct TabBarPage: View {
             title: title, detail: detail,
             value: Binding(get: { CGFloat(value.wrappedValue) }, set: { value.wrappedValue = Double($0) }),
             range: 0...1, step: 0.05, valueText: "\(Int((value.wrappedValue * 100).rounded())) %")
-    }
-
-    private func move(
-        _ icon: String, _ label: LocalizedStringKey, _ index: Int, to target: Int, count: Int
-    ) -> some View {
-        NotchIconButton(icon: icon, label: label, diameter: 28, iconSize: 11, tint: NotchTheme.secondary) {
-            var updated = NotchViews.available(order: order, tools: timeTools)
-            updated.swapAt(index, target)
-            // Un chrono non affiché reprend sa place à la fin.
-            order = NotchViews.normalized(updated)
-        }
-        .disabled(!(0..<count).contains(target))
-        .opacity((0..<count).contains(target) ? 1 : 0.25)
     }
 }
 
@@ -189,7 +152,7 @@ struct ClosedPage: View {
         MoreOptions(count: extraCount) {
             SettingsRow(title: "Hide after pausing") {
                 Stepper(value: $waitInterval, in: 0...10, step: 1) {
-                    Text("\(Int(waitInterval)) s").font(.system(size: 13).monospacedDigit())
+                    Text("\(Int(waitInterval)) s").font(.system(size: TextSize.body).monospacedDigit())
                 }
             }
             SettingsSwitch(title: "Announce track changes", isOn: $enableSneakPeek)
@@ -338,16 +301,16 @@ private struct ProfileRow: View {
                 }
             } label: {
                 Image(systemName: profile.icon)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: TextSize.title, weight: .semibold))
                     .foregroundStyle(.tint)
                     .frame(width: 32, height: 32)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(.tint.opacity(0.15)))
+                    .background(RoundedRectangle(cornerRadius: Radius.small).fill(.tint.opacity(0.15)))
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Icon"))
             TextField("Name", text: $name)
                 .textFieldStyle(.plain)
-                .font(.system(size: 14.5, weight: .medium))
+                .font(.system(size: TextSize.title, weight: .medium))
                 .focused($isEditing)
                 .onSubmit { isEditing = false }
                 .frame(maxWidth: 260)
@@ -356,7 +319,7 @@ private struct ProfileRow: View {
                 SettingsChip(title: Text("Active"), isOn: true) {}.allowsHitTesting(false)
             } else {
                 NotchIconButton(
-                    icon: "trash", label: "Delete", diameter: 28, iconSize: 12, tint: NotchTheme.secondary
+                    icon: "trash", label: "Delete", diameter: 28, iconSize: TextSize.body, tint: NotchTheme.secondary
                 ) { isConfirmingDeletion = true }
                 NotchCapsuleButton(title: "Activate") { NotchProfiles.activate(profile.id) }
             }

@@ -3643,7 +3643,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Boostez votre productivité avec le gestionnaire de presse-papiers"
+            "value" : "Booste ta productivité avec le gestionnaire de presse-papiers"
           }
         },
         "hu" : {
@@ -4043,7 +4043,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "L'accès au calendrier est refusé. Veuillez l'activer dans les réglages."
+            "value" : "L'accès au calendrier est refusé. Active-le dans les réglages."
           }
         },
         "hu" : {
@@ -7948,7 +7948,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Copiez, stockez et gérez facilement votre contenu le plus utilisé. Mettez à niveau maintenant pour des fonctionnalités avancées telles que le stockage de multiples items et un accès rapide !"
+            "value" : "Copie, stocke et gère facilement ton contenu le plus utilisé. Mets à niveau maintenant pour des fonctionnalités avancées telles que le stockage de multiples items et un accès rapide !"
           }
         },
         "hu" : {
@@ -8949,7 +8949,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Améliorez votre expérience avec les HUD"
+            "value" : "Améliore ton expérience avec les HUD"
           }
         },
         "hu" : {
@@ -9049,7 +9049,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Profitez de votre temps libre !"
+            "value" : "Profite de ton temps libre !"
           }
         },
         "hu" : {
@@ -10050,7 +10050,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Commencez"
+            "value" : "Commence"
           }
         },
         "hu" : {
@@ -17152,7 +17152,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "L'accès au rappel est refusé. Veuillez l'activer dans les paramètres."
+            "value" : "L'accès au rappel est refusé. Active-le dans les paramètres."
           }
         },
         "hu" : {
@@ -18154,7 +18154,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sélectionnez la source de musique que vous souhaitez utiliser. Vous pourrez la modifier plus tard dans les paramètres de l'application."
+            "value" : "Sélectionne la source de musique que tu veux utiliser. Tu pourras la modifier plus tard dans les paramètres de l'application."
           }
         },
         "hu" : {
@@ -20956,7 +20956,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Soutenez-nous"
+            "value" : "Soutiens-nous"
           }
         },
         "hu" : {
@@ -21857,7 +21857,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Déverrouillez des fonctionnalités avancées et améliorez votre expérience. Mettez à niveau maintenant pour plus de personnalisations !"
+            "value" : "Déverrouille des fonctionnalités avancées et améliore ton expérience. Mets à niveau maintenant pour plus de personnalisations !"
           }
         },
         "hu" : {
@@ -23257,7 +23257,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Vous pouvez maintenant profiter de l'application. Si vous voulez modifier davantage les choses, vous pouvez toujours consulter les paramètres."
+            "value" : "Tu peux maintenant profiter de l'application. Si tu veux modifier davantage les choses, tu peux toujours consulter les paramètres."
           }
         },
         "hu" : {
@@ -24481,7 +24481,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Activez d’abord un onglet."
+            "value" : "Active d’abord un onglet."
           }
         }
       }
@@ -25611,7 +25611,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Autorisez-la dans les réglages de macOS, ou choisissez une ville"
+            "value" : "Autorise-la dans les réglages de macOS, ou choisis une ville"
           }
         }
       }
@@ -25701,7 +25701,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choisissez un lieu pour la météo"
+            "value" : "Choisis un lieu pour la météo"
           }
         }
       }
@@ -25901,7 +25901,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dans les réglages de macOS, ouvrez Concentration, choisissez un mode, puis ajoutez le filtre MyNotch"
+            "value" : "Dans les réglages de macOS, ouvre Concentration, choisis un mode, puis ajoute le filtre MyNotch"
           }
         }
       }
@@ -25961,7 +25961,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Position non autorisée : choisissez une ville dans les réglages"
+            "value" : "Position non autorisée : choisis une ville dans les réglages"
           }
         }
       }
@@ -26511,7 +26511,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cliquez pour passer"
+            "value" : "Clique pour passer"
           }
         }
       }
@@ -26621,7 +26621,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "D’où vient votre musique ?"
+            "value" : "D’où vient ta musique ?"
           }
         }
       }
@@ -26691,7 +26691,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Position non autorisée. Choisissez plutôt une ville."
+            "value" : "Position non autorisée. Choisis plutôt une ville."
           }
         }
       }
@@ -26711,7 +26711,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Activez seulement ce qui vous sert. Tout se change plus tard."
+            "value" : "Active seulement ce qui te sert. Tout se change plus tard."
           }
         }
       }
@@ -26721,7 +26721,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Afficher vos événements"
+            "value" : "Afficher tes événements"
           }
         }
       }
@@ -26731,7 +26731,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "À côté de vos événements"
+            "value" : "À côté de tes événements"
           }
         }
       }
@@ -26761,7 +26761,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouverture au survol ou au clic : à vous de choisir dans les réglages."
+            "value" : "Ouverture au survol ou au clic : à toi de choisir dans les réglages."
           }
         }
       }
@@ -26771,7 +26771,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Survolez l’encoche"
+            "value" : "Survole l’encoche"
           }
         }
       }
@@ -26791,7 +26791,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Glissez à deux doigts"
+            "value" : "Glisse à deux doigts"
           }
         }
       }
@@ -27568,7 +27568,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Style"
+            "value" : "Apparence"
           }
         }
       }
@@ -28209,6 +28209,472 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Contenu affiché"
+          }
+        }
+      }
+    },
+    "Windows" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fenêtres"
+          }
+        }
+      }
+    },
+    "Bar appearance" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apparence de la barre"
+          }
+        }
+      }
+    },
+    "Copies" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copies"
+          }
+        }
+      }
+    },
+    "Mac" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac"
+          }
+        }
+      }
+    },
+    "Drag to arrange, − or + to hide or show, click to set up" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glisse pour ranger, touche − ou + pour cacher ou montrer, clique pour régler"
+          }
+        }
+      }
+    },
+    "Shown" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiché"
+          }
+        }
+      }
+    },
+    "Hidden" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caché"
+          }
+        }
+      }
+    },
+    "Hide" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cacher"
+          }
+        }
+      }
+    },
+    "Show" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montrer"
+          }
+        }
+      }
+    },
+    "Move left" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déplacer à gauche"
+          }
+        }
+      }
+    },
+    "Move right" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déplacer à droite"
+          }
+        }
+      }
+    },
+    "Halves" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moitiés"
+          }
+        }
+      }
+    },
+    "Top and bottom" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haut et bas"
+          }
+        }
+      }
+    },
+    "Wide on the left" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grand à gauche"
+          }
+        }
+      }
+    },
+    "Wide on the right" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grand à droite"
+          }
+        }
+      }
+    },
+    "Three thirds" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trois tiers"
+          }
+        }
+      }
+    },
+    "Quarters" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quarts"
+          }
+        }
+      }
+    },
+    "One and two" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un et deux"
+          }
+        }
+      }
+    },
+    "Two and one" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deux et un"
+          }
+        }
+      }
+    },
+    "Wide center" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Centre large"
+          }
+        }
+      }
+    },
+    "Top and two" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haut et deux"
+          }
+        }
+      }
+    },
+    "Everything" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout"
+          }
+        }
+      }
+    },
+    "Drop the window on a zone" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dépose la fenêtre sur une zone"
+          }
+        }
+      }
+    },
+    "And here?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Et ici ?"
+          }
+        }
+      }
+    },
+    "This window cannot be moved" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible à déplacer"
+          }
+        }
+      }
+    },
+    "Arrange your windows from here" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Range tes fenêtres d’ici"
+          }
+        }
+      }
+    },
+    "macOS asks for the Accessibility permission to let MyNotch move them." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS demande l’autorisation Accessibilité pour que MyNotch puisse les déplacer."
+          }
+        }
+      }
+    },
+    "Arrange windows" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ranger les fenêtres"
+          }
+        }
+      }
+    },
+    "Grab a window by its title and bring it to the notch" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attrape une fenêtre par son titre et amène-la vers l’encoche"
+          }
+        }
+      }
+    },
+    "Accessibility permission" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorisation Accessibilité"
+          }
+        }
+      }
+    },
+    "Without it, macOS lets no app move a window" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sans elle, macOS ne laisse aucune app déplacer une fenêtre"
+          }
+        }
+      }
+    },
+    "Space between windows" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espace entre les fenêtres"
+          }
+        }
+      }
+    },
+    "Suggest the next window" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proposer la fenêtre suivante"
+          }
+        }
+      }
+    },
+    "To fill the zones still free" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour remplir les zones encore libres"
+          }
+        }
+      }
+    },
+    "Undo" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuler"
+          }
+        }
+      }
+    },
+    "Task deleted" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tâche supprimée"
+          }
+        }
+      }
+    },
+    "Copy deleted" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copie supprimée"
+          }
+        }
+      }
+    },
+    "An idea, a list, a number. It is saved by itself, on this Mac." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une idée, une liste, un numéro. C’est enregistré tout seul, sur ce Mac."
+          }
+        }
+      }
+    },
+    "Type a task, then Return. Check it off when it is done." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écris une tâche, puis Entrée. Coche-la quand c’est fait."
+          }
+        }
+      }
+    },
+    "Copy something" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copie quelque chose"
+          }
+        }
+      }
+    },
+    "Text, link, image or color. It will line up here by itself." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texte, lien, image ou couleur. Il se rangera ici tout seul."
+          }
+        }
+      }
+    },
+    "Start a song: its cover and buttons will come here." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lance un morceau : sa pochette et ses boutons viendront ici."
+          }
+        }
+      }
+    },
+    "No app chosen" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune application choisie"
+          }
+        }
+      }
+    },
+    "Pick your favorites: they open from here in one click." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisis tes préférées : elles s’ouvriront d’ici en un clic."
+          }
+        }
+      }
+    },
+    "Connect headphones or a mouse: their battery will show here." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecte des écouteurs ou une souris : leur batterie s’affichera ici."
+          }
+        }
+      }
+    },
+    "Apps short" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps"
           }
         }
       }

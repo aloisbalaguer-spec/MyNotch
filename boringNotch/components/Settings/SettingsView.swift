@@ -155,7 +155,7 @@ private struct SettingsPageLayer: View {
     var body: some View {
         ZStack(alignment: .top) {
             PageScrollView(motion: motion, metrics: metrics) {
-                SettingsPageContent(page: motion.page, updater: updater)
+                SettingsPageContent(page: motion.page, updater: updater, onOpen: onOpen)
                     .modifier(PageArrival())
                     .id(motion.page)
             }
@@ -188,6 +188,7 @@ private struct PageArrival: ViewModifier {
 private struct SettingsPageContent: View {
     let page: SettingsPage
     let updater: SPUUpdater?
+    let onOpen: (SettingsPage) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -197,7 +198,7 @@ private struct SettingsPageContent: View {
                 } else {
                     PageBadge(icon: page.icon)
                 }
-                Text(page.label).font(.system(size: 20, weight: .bold))
+                Text(page.label).font(.system(size: TextSize.large, weight: .bold))
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
@@ -210,10 +211,11 @@ private struct SettingsPageContent: View {
     private var content: some View {
         switch page {
         case .style: StylePage()
-        case .tabBar: TabBarPage()
+        case .tabBar: TabBarPage(onOpen: onOpen)
         case .closed: ClosedPage()
         case .header: HeaderPage()
         case .alerts: AlertsPage()
+        case .windows: WindowsPage()
         case .gestures: GesturesPage()
         case .profiles: ProfilesPage()
         case .general: GeneralPage(updater: updater)
@@ -301,8 +303,8 @@ private struct StageButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 5) {
-                Image(systemName: icon).font(.system(size: 11, weight: .bold))
-                Text(title).font(.system(size: 13, weight: .semibold))
+                Image(systemName: icon).font(.system(size: TextSize.caption, weight: .bold))
+                Text(title).font(.system(size: TextSize.body, weight: .semibold))
             }
             .padding(.horizontal, 12).frame(height: 28)
             .background(Capsule().fill(Color(rgb: 0x0A0C12).opacity(0.5)))

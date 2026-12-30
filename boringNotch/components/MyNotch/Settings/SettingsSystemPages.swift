@@ -117,7 +117,7 @@ struct GeneralPage: View {
 
             SettingsTitle("About")
             SettingsRow(title: "MyNotch", detail: "Based on Boring Notch by TheBoredTeam, GPL-3.0 license") {
-                Text(verbatim: appVersion).font(.system(size: 13)).foregroundStyle(NotchTheme.secondary)
+                Text(verbatim: appVersion).font(.system(size: TextSize.body)).foregroundStyle(NotchTheme.secondary)
             }
         }
         MoreOptions(count: 8) {

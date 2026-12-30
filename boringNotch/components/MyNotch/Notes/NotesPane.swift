@@ -27,6 +27,7 @@ struct NotesPane: View {
             if showText || !showTasks { editor }
             if showTasks { list }
         }
+        .undoBanner(store.undo, "Task deleted")
         .onHover { vm.isHoveringCalendar = $0 }
         .onChange(of: focus) { focusChanged() }
         .onChange(of: coordinator.currentView) { if coordinator.currentView != .notes { focus = nil } }
@@ -49,18 +50,24 @@ struct NotesPane: View {
         return TextEditor(text: isSample ? .constant(String(localized: "Open the talk with the demo, then the figures.")) : $store.text)
             .focused($focus, equals: .text)
             .onKeyPress(.escape, action: stop)
-            .font(.system(size: 14.5 * scale))
+            .font(.system(size: TextSize.title * scale))
             .scrollContentBackground(.hidden)
             .scrollIndicators(.never)
             .padding(.horizontal, 9 * scale).padding(.vertical, 12 * scale)
             .overlay(alignment: .topLeading) {
                 if store.text.isEmpty, !isSample {
-                    Text("Write a note").font(.system(size: 14.5 * scale)).foregroundStyle(NotchTheme.secondary)
+                    VStack(alignment: .leading, spacing: 4 * scale) {
+                        Text("Write a note").font(.system(size: TextSize.title * scale))
+                        Text("An idea, a list, a number. It is saved by itself, on this Mac.")
+                            .font(.system(size: TextSize.body * scale)).opacity(0.75)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .foregroundStyle(NotchTheme.secondary)
                         .padding(.horizontal, 14 * scale).padding(.vertical, 12 * scale)
                         .allowsHitTesting(false).accessibilityHidden(true)
                 }
             }
-            .background(RoundedRectangle(cornerRadius: 15 * scale, style: .continuous).fill(.white.opacity(focus == .text ? 0.12 : 0.08)))
+            .background(RoundedRectangle(cornerRadius: Radius.block * scale, style: .continuous).fill(.white.opacity(focus == .text ? 0.12 : 0.08)))
             .animation(.easeOut(duration: 0.18), value: focus)
             .accessibilityLabel(Text("Note"))
     }
@@ -89,10 +96,16 @@ struct NotesPane: View {
                             focus = .task
                             reader.scrollTo("add", anchor: .bottom)
                         }
-                        .font(.system(size: 14 * scale))
+                        .font(.system(size: TextSize.title * scale))
                         .padding(.leading, 30 * scale)
                         .frame(height: 30 * scale)
                         .id("add")
+                    if tasks.isEmpty {
+                        Text("Type a task, then Return. Check it off when it is done.")
+                            .font(.system(size: TextSize.body * scale)).foregroundStyle(NotchTheme.secondary).opacity(0.75)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.leading, 30 * scale)
+                    }
                 }
             }
             .scrollIndicators(.never)
@@ -133,11 +146,11 @@ private struct TaskRow: View {
             Button { withAnimation(.easeOut(duration: 0.2)) { NotesStore.shared.toggle(task) } } label: {
                 HStack(spacing: 10 * scale) {
                     Image(systemName: task.isDone ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 17 * scale))
+                        .font(.system(size: TextSize.title * scale))
                         .foregroundStyle(task.isDone ? AnyShapeStyle(.tint) : AnyShapeStyle(NotchTheme.secondary))
                         .contentTransition(.symbolEffect(.replace))
                         .frame(width: 20 * scale)
-                    Text(verbatim: task.text).font(.system(size: 14 * scale)).lineLimit(1)
+                    Text(verbatim: task.text).font(.system(size: TextSize.title * scale)).lineLimit(1)
                         .strikethrough(task.isDone).opacity(task.isDone ? 0.5 : 1)
                     Spacer(minLength: 0)
                 }
@@ -146,7 +159,7 @@ private struct TaskRow: View {
             .buttonStyle(.plain)
             .accessibilityLabel(Text(verbatim: task.text))
             .accessibilityAddTraits(task.isDone ? .isSelected : [])
-            NotchIconButton(icon: "xmark", label: "Delete", diameter: 22 * scale, iconSize: 10 * scale, tint: NotchTheme.secondary) {
+            NotchIconButton(icon: "xmark", label: "Delete", diameter: 22 * scale, iconSize: TextSize.caption * scale, tint: NotchTheme.secondary) {
                 withAnimation(.easeOut(duration: 0.2)) { NotesStore.shared.remove(task) }
             }
             .opacity(isHovering ? 1 : 0)
@@ -162,8 +175,8 @@ struct NotesSlot: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            Image(systemName: "checklist").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(NotchViews.notes.accent)
-            Text("\(count) to do").font(.system(size: 12, weight: .semibold).monospacedDigit()).fixedSize()
+            Image(systemName: "checklist").font(.system(size: TextSize.caption, weight: .semibold)).foregroundStyle(NotchViews.notes.accent)
+            Text("\(count) to do").font(.system(size: TextSize.body, weight: .semibold).monospacedDigit()).fixedSize()
         }
     }
 }

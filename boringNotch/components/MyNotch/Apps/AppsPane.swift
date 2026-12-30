@@ -65,7 +65,7 @@ struct AppsPane: View {
     var body: some View {
         if launcher.apps.isEmpty {
             NotchEmptyPane(
-                icon: "square.grid.2x2", message: "No app chosen\nChoose your apps in the MyNotch settings.",
+                icon: "square.grid.2x2", title: "No app chosen", message: "Pick your favorites: they open from here in one click.",
                 actionTitle: "Choose"
             ) { SettingsWindowController.shared.showWindow(on: .apps) }
         } else {
@@ -179,7 +179,7 @@ struct AppCaption: View {
             Text(verbatim: app.name).fontWeight(.semibold)
             Text(AppLauncher.shared.state(of: app)).foregroundStyle(NotchTheme.secondary)
         }
-        .font(.system(size: 13))
+        .font(.system(size: TextSize.body))
         .lineLimit(1)
     }
 }

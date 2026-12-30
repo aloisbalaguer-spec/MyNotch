@@ -34,6 +34,15 @@ class BoringNotchXPCHelper: NSObject, BoringNotchXPCHelperProtocol {
         reply(process.terminationStatus == 0 ? data : nil)
     }
 
+    @objc func placeWindow(_ id: UInt32, of pid: Int32, in frame: CGRect, raises: Bool, with reply: @escaping (Bool, CGRect) -> Void) {
+        let placed = WindowMover.place(id, of: pid, in: frame, raises: raises)
+        reply(placed != nil, placed ?? .zero)
+    }
+
+    @objc func windowTitle(_ id: UInt32, of pid: Int32, with reply: @escaping (String?) -> Void) {
+        reply(WindowMover.title(id, of: pid))
+    }
+
     @objc func isAccessibilityAuthorized(with reply: @escaping (Bool) -> Void) {
         reply(AXIsProcessTrusted())
     }

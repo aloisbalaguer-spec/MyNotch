@@ -21,7 +21,7 @@ struct TimersPane: View {
                     items: timeTools.tools.map { SegmentOption($0, $0.label) }, selection: tool
                 ) { chosen = $0 }
             } else {
-                Text(tool.label).font(.system(size: 14, weight: .semibold))
+                Text(tool.label).font(.system(size: TextSize.title, weight: .semibold))
             }
         }
     }
@@ -30,7 +30,7 @@ struct TimersPane: View {
 struct StopwatchPane: View {
     var body: some View {
         TimePaneLayout(tool: .stopwatch) {
-            Text(TimeTool.stopwatch.label).font(.system(size: 14, weight: .semibold))
+            Text(TimeTool.stopwatch.label).font(.system(size: TextSize.title, weight: .semibold))
         }
     }
 }
@@ -267,7 +267,7 @@ private struct TimerEndLabel: View {
             TimelineView(.everyMinute) { _ in
                 let end = Date().addingTimeInterval(clock.countdown.remaining(at: Date()))
                 Text("Ends at \(end.formatted(date: .omitted, time: .shortened))")
-                    .font(.system(size: 13 * scale).monospacedDigit())
+                    .font(.system(size: TextSize.body * scale).monospacedDigit())
                     .foregroundStyle(NotchTheme.secondary)
                     .lineLimit(1)
             }
@@ -283,7 +283,7 @@ private struct LapsLine: View {
     var body: some View {
         if showLaps, let last = clock.stopwatch.laps.last {
             Text("Lap \(clock.stopwatch.laps.count) · \(ClockText.elapsed(last)),\(ClockText.hundredths(last))")
-                .font(.system(size: 13 * scale).monospacedDigit())
+                .font(.system(size: TextSize.body * scale).monospacedDigit())
                 .foregroundStyle(NotchTheme.secondary)
         }
     }
@@ -314,7 +314,7 @@ private struct PomodoroCycle: View {
             }
             .accessibilityHidden(true)
         }
-        .font(.system(size: 13 * scale))
+        .font(.system(size: TextSize.body * scale))
     }
 }
 
@@ -327,7 +327,7 @@ private struct PlayButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: isRunning ? "pause.fill" : "play.fill")
-                .font(.system(size: 21 * scale, weight: .bold))
+                .font(.system(size: TextSize.large * scale, weight: .bold))
                 .contentTransition(.symbolEffect(.replace))
                 .foregroundStyle(NotchTheme.onAccent)
                 .frame(width: 54 * scale, height: 54 * scale)
@@ -349,7 +349,7 @@ private struct RoundButton<Label: View>: View {
     var body: some View {
         Button(action: action) {
             label()
-                .font(.system(size: 13 * scale, weight: .semibold))
+                .font(.system(size: TextSize.body * scale, weight: .semibold))
                 .frame(width: 40 * scale, height: 40 * scale)
                 .background(Circle().fill(.white.opacity(isHovering ? 0.2 : 0.12)))
                 .contentShape(Circle())
@@ -461,7 +461,7 @@ struct TimerSlot: View {
                     .animation(.linear(duration: 1), value: fraction)
             }
             if part != .ring {
-                Text(verbatim: text).font(.system(size: 13, weight: .semibold).monospacedDigit())
+                Text(verbatim: text).font(.system(size: TextSize.body, weight: .semibold).monospacedDigit())
                     .lineLimit(1).minimumScaleFactor(0.7)
             }
         }

@@ -203,7 +203,7 @@ private struct PreviewZone: View {
 
     var body: some View {
         Button(action: action) {
-            RoundedRectangle(cornerRadius: 12)
+            RoundedRectangle(cornerRadius: Radius.block)
                 .strokeBorder(.tint.opacity(isSelected ? 0.9 : (isHovering ? 0.6 : 0)), lineWidth: 2)
                 .contentShape(Rectangle())
         }

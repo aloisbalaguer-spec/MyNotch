@@ -22,6 +22,7 @@ macOS affiche cet avertissement parce que MyNotch est un projet personnel, qu’
 - **Temps** : minuteur, chronomètre et Pomodoro.
 - **Météo**, **appareils Bluetooth** et **étagère** pour poser des fichiers.
 - **Notes**, **presse-papiers** (désactivé au départ) et **état du Mac**.
+- **Zones de fenêtres** : amène une fenêtre vers l’encoche, choisis parmi 12 dispositions, elle se range. macOS demande l’autorisation Accessibilité.
 - **Profil selon l’heure** : l’encoche change toute seule aux heures choisies.
 - **Personnalisation** : couleurs, taille, contenu de chaque onglet, profils liés aux modes de concentration.
 

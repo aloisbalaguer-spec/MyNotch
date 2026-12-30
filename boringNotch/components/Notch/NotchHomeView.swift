@@ -35,7 +35,8 @@ struct MusicPane: View {
             .transition(.opacity)
             .animation(reduceMotion ? nil : NotchTheme.openAnimation, value: hasLyrics)
         } else {
-            NotchEmptyPane(icon: "music.note", message: "Nothing playing")
+            NotchEmptyPane(
+                icon: "music.note", title: "Nothing playing", message: "Start a song: its cover and buttons will come here.")
         }
     }
 
@@ -43,7 +44,7 @@ struct MusicPane: View {
         HStack(spacing: 26 * scale) {
             VStack(spacing: 12 * scale) {
                 HStack(spacing: 12 * scale) {
-                    AlbumArtView(size: 58 * scale, cornerRadius: 11 * scale)
+                    AlbumArtView(size: 58 * scale, cornerRadius: Radius.block * scale)
                     TrackInfo()
                 }
                 PlaybackBar()
@@ -56,7 +57,7 @@ struct MusicPane: View {
 
     private var withArtwork: some View {
         HStack(spacing: 24 * scale) {
-            AlbumArtView(size: 156 * scale, cornerRadius: 20 * scale)
+            AlbumArtView(size: 156 * scale, cornerRadius: Radius.tile * scale)
             VStack(alignment: .leading, spacing: 13 * scale) {
                 TrackInfo(isLarge: true)
                 PlaybackBar()
@@ -167,7 +168,7 @@ private struct LyricsView: View {
         if musicManager.syncedLyrics.isEmpty {
             ScrollView(.vertical) {
                 Text(musicManager.currentLyrics)
-                    .font(.system(size: 14.5 * scale, weight: .semibold)).lineSpacing(5)
+                    .font(.system(size: TextSize.title * scale, weight: .semibold)).lineSpacing(5)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 14)
             }
@@ -215,7 +216,7 @@ private struct SyncedLyrics: View, Equatable {
         VStack(alignment: .leading, spacing: 9 * scale) {
             ForEach(shown, id: \.self) { index in
                 Text(lines[index].isEmpty ? "♪" : lines[index])
-                    .font(.system(size: 19 * scale, weight: .bold))
+                    .font(.system(size: TextSize.large * scale, weight: .bold))
                     .lineLimit(index == current ? 2 : 1)
                     .minimumScaleFactor(0.8)
                     .scaleEffect(index == current ? 1 : 0.82, anchor: .leading)
@@ -275,7 +276,7 @@ private struct PlaybackBar: View {
     private func time(_ seconds: Double) -> some View {
         Text(Duration.seconds(seconds.isFinite ? seconds.rounded(.down) : 0).formatted(
             .time(pattern: seconds >= 3600 ? .hourMinuteSecond : .minuteSecond)))
-            .font(.system(size: 11.5 * scale).monospacedDigit())
+            .font(.system(size: TextSize.caption * scale).monospacedDigit())
             .foregroundStyle(.white.opacity(0.7))
             .fixedSize()
     }
@@ -316,7 +317,7 @@ struct MusicControls: View {
     private var playButton: some View {
         Button(action: musicManager.togglePlay) {
             Image(systemName: musicManager.isPlaying ? "pause.fill" : "play.fill")
-                .font(.system(size: 16 * scale, weight: .semibold))
+                .font(.system(size: TextSize.title * scale, weight: .semibold))
                 .foregroundStyle(NotchTheme.onAccent)
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: 38 * scale, height: 38 * scale)
@@ -368,7 +369,7 @@ struct MusicControls: View {
     ) -> some View {
         NotchIconButton(
             icon: name, label: label, isActive: isActive, diameter: 32 * scale,
-            iconSize: 13 * scale, action: action)
+            iconSize: TextSize.body * scale, action: action)
     }
 }
 
@@ -392,7 +393,7 @@ struct VolumeControlView: View {
                 }
             }) {
                 Image(systemName: volumeIcon)
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.system(size: TextSize.title, weight: .medium))
                     .foregroundColor(musicManager.volumeControlSupported ? .white : .gray)
             }
             .buttonStyle(PlainButtonStyle())

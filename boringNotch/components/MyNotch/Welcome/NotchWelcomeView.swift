@@ -75,7 +75,7 @@ private struct WelcomeHello: View {
             .frame(width: 236, height: 92)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .bottomTrailing) {
-                Text("Click to skip").font(.system(size: 12)).foregroundStyle(NotchTheme.secondary)
+                Text("Click to skip").font(.system(size: TextSize.body)).foregroundStyle(NotchTheme.secondary)
                     .padding(.trailing, 20).padding(.bottom, 14)
             }
             .contentShape(Rectangle())
@@ -119,8 +119,8 @@ struct WelcomeLayout<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(title).font(.system(size: 20, weight: .bold)).accessibilityAddTraits(.isHeader)
-            Text(detail).font(.system(size: 13)).foregroundStyle(NotchTheme.secondary).padding(.top, 2)
+            Text(title).font(.system(size: TextSize.large, weight: .bold)).accessibilityAddTraits(.isHeader)
+            Text(detail).font(.system(size: TextSize.body)).foregroundStyle(NotchTheme.secondary).padding(.top, 2)
             content.padding(.top, 13)
             Spacer(minLength: 12)
             HStack(spacing: 8) {
@@ -159,7 +159,7 @@ struct WelcomeLayout<Content: View>: View {
 
 private extension View {
     func welcomeTile() -> some View {
-        background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(NotchTheme.tile))
+        background(RoundedRectangle(cornerRadius: Radius.block, style: .continuous).fill(NotchTheme.tile))
     }
 }
 
@@ -183,16 +183,16 @@ private struct WelcomeMusic: View {
         let isOn = welcome.source == source
         return Button { welcome.source = source } label: {
             VStack(alignment: .leading, spacing: 1) {
-                Image(systemName: source.welcomeIcon).font(.system(size: 17, weight: .medium))
+                Image(systemName: source.welcomeIcon).font(.system(size: TextSize.title, weight: .medium))
                     .foregroundStyle(isOn ? accent : NotchTheme.secondary).frame(height: 20).padding(.bottom, 7)
-                Text(LocalizedStringKey(source.rawValue)).font(.system(size: 13, weight: .semibold))
-                Text(source.welcomeDetail).font(.system(size: 11.5)).foregroundStyle(NotchTheme.secondary)
+                Text(LocalizedStringKey(source.rawValue)).font(.system(size: TextSize.body, weight: .semibold))
+                Text(source.welcomeDetail).font(.system(size: TextSize.caption)).foregroundStyle(NotchTheme.secondary)
             }
             .lineLimit(1)
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(isOn ? accent.opacity(0.12) : NotchTheme.tile))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(accent, lineWidth: 1.5).opacity(isOn ? 1 : 0))
+            .background(RoundedRectangle(cornerRadius: Radius.block, style: .continuous).fill(isOn ? accent.opacity(0.12) : NotchTheme.tile))
+            .overlay(RoundedRectangle(cornerRadius: Radius.block, style: .continuous).strokeBorder(accent, lineWidth: 1.5).opacity(isOn ? 1 : 0))
             .contentShape(Rectangle())
         }
         .buttonStyle(NotchPressStyle())
@@ -244,7 +244,7 @@ private struct WelcomeCity: View {
                             .textFieldStyle(.plain).focused($isSearching)
                             .onSubmit { if let first = search.results.first { choose(first) } }
                     }
-                    .font(.system(size: 13)).padding(.horizontal, 13).frame(height: 32)
+                    .font(.system(size: TextSize.body)).padding(.horizontal, 13).frame(height: 32)
                     .background(Capsule().fill(NotchTheme.tile))
                     SettingsChip(title: Text("My location"), icon: "location.fill", isOn: followsLocation) {
                         search.query = ""
@@ -267,10 +267,10 @@ private struct WelcomeCity: View {
                 }
             }
         } else if let message = search.message {
-            Text(message).font(.system(size: 13)).foregroundStyle(NotchTheme.secondary)
+            Text(message).font(.system(size: TextSize.body)).foregroundStyle(NotchTheme.secondary)
         } else if followsLocation, weather.problem == .locationDenied {
             Text("Location not allowed. Choose a city instead.")
-                .font(.system(size: 13)).foregroundStyle(NotchTheme.negative)
+                .font(.system(size: TextSize.body)).foregroundStyle(NotchTheme.negative)
         } else if !followsLocation, let place {
             SettingsChip(title: Text(verbatim: place.name), icon: "checkmark", isOn: true) {}
         }
@@ -299,11 +299,11 @@ private struct WelcomeAccessPage: View {
 
     private func row(_ item: WelcomeAccess.Item) -> some View {
         HStack(spacing: 11) {
-            Image(systemName: item.icon).font(.system(size: 15, weight: .medium)).foregroundStyle(.tint).frame(width: 20)
+            Image(systemName: item.icon).font(.system(size: TextSize.title, weight: .medium)).foregroundStyle(.tint).frame(width: 20)
             VStack(alignment: .leading, spacing: 1) {
-                Text(item.title).font(.system(size: 13, weight: .semibold))
+                Text(item.title).font(.system(size: TextSize.body, weight: .semibold))
                 Text(access.waiting.contains(item) ? "Allow it in System Settings" : item.detail)
-                    .font(.system(size: 11.5)).foregroundStyle(NotchTheme.secondary)
+                    .font(.system(size: TextSize.caption)).foregroundStyle(NotchTheme.secondary)
             }
             .lineLimit(1)
             Spacer(minLength: 4)

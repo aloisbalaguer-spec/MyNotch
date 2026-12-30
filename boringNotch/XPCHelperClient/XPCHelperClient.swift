@@ -258,6 +258,40 @@ final class XPCHelperClient: NSObject {
             return nil
         }
     }
+
+    // MARK: - Windows
+
+    /// Le cadre obtenu, ou nil si la fenêtre n'a pas bougé.
+    nonisolated func placeWindow(_ id: UInt32, of pid: Int32, in frame: CGRect, raises: Bool) async -> CGRect? {
+        do {
+            let service = await MainActor.run {
+                ensureRemoteService()
+            }
+            return try await service.withContinuation { service, continuation in
+                service.placeWindow(id, of: pid, in: frame, raises: raises) { isPlaced, result in
+                    continuation.resume(returning: isPlaced ? result : nil)
+                }
+            }
+        } catch {
+            NSLog("Fenêtre non déplacée : \(error.localizedDescription)")
+            return nil
+        }
+    }
+
+    nonisolated func windowTitle(_ id: UInt32, of pid: Int32) async -> String? {
+        do {
+            let service = await MainActor.run {
+                ensureRemoteService()
+            }
+            return try await service.withContinuation { service, continuation in
+                service.windowTitle(id, of: pid) { title in
+                    continuation.resume(returning: title)
+                }
+            }
+        } catch {
+            return nil
+        }
+    }
 }
 
 extension Notification.Name {

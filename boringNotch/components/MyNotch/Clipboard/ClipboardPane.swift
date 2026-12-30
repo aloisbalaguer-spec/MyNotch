@@ -30,11 +30,14 @@ struct ClipboardPane: View {
                     icon: "doc.on.clipboard", message: "To keep your copies, choose “Always allow” for MyNotch",
                     actionTitle: "Allow access", action: store.requestAccess)
             } else if items.isEmpty {
-                NotchEmptyPane(icon: "doc.on.clipboard", message: "What you copy will appear here")
+                NotchEmptyPane(
+                    icon: "doc.on.clipboard", title: "Copy something",
+                    message: "Text, link, image or color. It will line up here by itself.")
             } else {
                 carousel
             }
         }
+        .undoBanner(store.undo, "Copy deleted")
         .onHover { vm.isHoveringCalendar = $0 }
         .onDisappear { if !isPreview { vm.isHoveringCalendar = false } }
         // Une nouvelle copie vient au centre.
@@ -43,7 +46,7 @@ struct ClipboardPane: View {
     }
 
     private var carousel: some View {
-        CarouselStage(position: position, items: items, scale: scale, copied: store.copied) { index in
+        CarouselStage(position: position, items: items, scale: scale, copied: store.copied, onRemove: remove) { index in
             if Int(position.rounded()) == index { store.copy(items[index]) } else { settle(at: CGFloat(index)) }
         }
         .contentShape(Rectangle())
@@ -68,6 +71,10 @@ struct ClipboardPane: View {
         .accessibilityElement(children: .contain)
     }
 
+    private func remove(_ item: ClipItem) {
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { store.remove(item) }
+    }
+
     private func clamped(_ value: CGFloat) -> CGFloat { min(max(value, 0), last) }
 
     private func settle(at value: CGFloat) {
@@ -81,6 +88,7 @@ private struct CarouselStage: View, Animatable {
     let items: [ClipItem]
     let scale: CGFloat
     let copied: UUID?
+    let onRemove: (ClipItem) -> Void
     let onTap: (Int) -> Void
 
     var animatableData: CGFloat {
@@ -106,6 +114,8 @@ private struct CarouselStage: View, Animatable {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(item.label) + Text(verbatim: " " + item.text.prefix(80)))
+        .accessibilityAction(named: Text("Delete")) { onRemove(item) }
+        .overlay(alignment: .topTrailing) { if away < 0.5 { ClipDeleteButton { onRemove(item) } } }
         .brightness(-near * 0.12 - far * 0.05)
         .rotation3DEffect(.degrees(-side * near * 46), axis: (0, 1, 0), perspective: 0.45)
         .scaleEffect(760 / (760 + near * 110 + far * 46))
@@ -115,13 +125,35 @@ private struct CarouselStage: View, Animatable {
     }
 }
 
+/// Visible seulement sous la souris, sur la carte du centre.
+private struct ClipDeleteButton: View {
+    let action: () -> Void
+    @State private var isHovering = false
+    @Environment(\.isNotchPreview) private var isPreview
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark").font(.system(size: TextSize.caption, weight: .bold)).foregroundStyle(.white)
+                .frame(width: 22, height: 22)
+                .background(Circle().fill(.black.opacity(0.6)))
+                .padding(8).contentShape(Rectangle())
+        }
+        .buttonStyle(NotchPressStyle())
+        .opacity(isHovering ? 1 : 0.55)
+        .onHover { isHovering = $0 }
+        .opacity(isPreview ? 0 : 1)
+        .accessibilityHidden(true)
+        .help(Text("Delete"))
+    }
+}
+
 struct ClipCard: View {
     let item: ClipItem
     let scale: CGFloat
     var isCopied = false
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 18 * scale, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Radius.tile * scale, style: .continuous)
         ZStack(alignment: .bottomLeading) {
             background
             VStack(alignment: .leading, spacing: 4 * scale) {
@@ -131,14 +163,14 @@ struct ClipCard: View {
                     Text(item.label)
                     Text(item.date, format: .relative(presentation: .numeric, unitsStyle: .abbreviated))
                 }
-                .font(.system(size: 11 * scale, weight: .medium)).opacity(0.72).lineLimit(1)
+                .font(.system(size: TextSize.caption * scale, weight: .medium)).opacity(0.72).lineLimit(1)
             }
             .padding(14 * scale)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             if isCopied {
                 Rectangle().fill(NotchTheme.text)
                     .overlay {
-                        Label("Copied", systemImage: "checkmark").font(.system(size: 15 * scale, weight: .bold))
+                        Label("Copied", systemImage: "checkmark").font(.system(size: TextSize.title * scale, weight: .bold))
                             .foregroundStyle(NotchTheme.onAccent)
                     }
                     .transition(.opacity)
@@ -163,13 +195,13 @@ struct ClipCard: View {
         let text = item.text.trimmingCharacters(in: .whitespacesAndNewlines)
         switch item.kind {
         case .image: EmptyView()
-        case .code: Text(verbatim: String(text.prefix(400))).font(.system(size: 11.5 * scale, design: .monospaced))
-        case .text: Text(verbatim: String(text.prefix(400))).font(.system(size: 13.5 * scale)).lineSpacing(1)
+        case .code: Text(verbatim: String(text.prefix(400))).font(.system(size: TextSize.caption * scale, design: .monospaced))
+        case .text: Text(verbatim: String(text.prefix(400))).font(.system(size: TextSize.body * scale)).lineSpacing(1)
         case .link:
             Text(verbatim: URL(string: text)?.host()?.replacingOccurrences(of: "www.", with: "") ?? text)
-                .font(.system(size: 16 * scale, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
-            Text(verbatim: URL(string: text)?.path() ?? "").font(.system(size: 12 * scale)).opacity(0.75).lineLimit(3)
-        case .address, .phone, .color: Text(verbatim: text).font(.system(size: 16 * scale, weight: .bold))
+                .font(.system(size: TextSize.title * scale, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
+            Text(verbatim: URL(string: text)?.path() ?? "").font(.system(size: TextSize.body * scale)).opacity(0.75).lineLimit(3)
+        case .address, .phone, .color: Text(verbatim: text).font(.system(size: TextSize.title * scale, weight: .bold))
         }
     }
 

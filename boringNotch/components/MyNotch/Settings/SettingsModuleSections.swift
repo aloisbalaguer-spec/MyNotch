@@ -58,7 +58,7 @@ struct TimersSection: View {
     ) -> some View {
         SettingsRow(title: title, detail: detail) {
             Stepper(value: value, in: range, step: value.wrappedValue >= 10 && range.upperBound > 30 ? 5 : 1) {
-                Text("\(value.wrappedValue) min").font(.system(size: 13).monospacedDigit())
+                Text("\(value.wrappedValue) min").font(.system(size: TextSize.body).monospacedDigit())
             }
         }
     }
@@ -142,7 +142,7 @@ private struct WeatherPlaceRows: View {
     var body: some View {
         SettingsRow(title: "Place") {
             HStack(spacing: 8) {
-                current.font(.system(size: 13)).foregroundStyle(NotchTheme.secondary).lineLimit(1)
+                current.font(.system(size: TextSize.body)).foregroundStyle(NotchTheme.secondary).lineLimit(1)
                 if place != nil || followsLocation {
                     NotchCapsuleButton(title: "Forget") { weather.forgetPlace() }
                 }
@@ -165,7 +165,7 @@ private struct WeatherPlaceRows: View {
         SettingsRow(title: "Choose a city", detail: search.message) {
             TextField("City name", text: $search.query)
                 .textFieldStyle(.plain)
-                .font(.system(size: 13))
+                .font(.system(size: TextSize.body))
                 .padding(.horizontal, 12).padding(.vertical, 7)
                 .background(Capsule().fill(NotchTheme.tile))
                 .frame(width: 240)
@@ -201,7 +201,7 @@ struct BluetoothSection: View {
         }
         SettingsRow(title: "Devices", detail: "Those connected now") {
             if bluetooth.devices.isEmpty {
-                Text("No device connected").font(.system(size: 13)).foregroundStyle(NotchTheme.secondary)
+                Text("No device connected").font(.system(size: TextSize.body)).foregroundStyle(NotchTheme.secondary)
             } else {
                 ChipFlow {
                     ForEach(bluetooth.devices) { device in
@@ -233,11 +233,11 @@ struct AppsSection: View {
     var body: some View {
         SettingsRow(title: "Apps shown", detail: "Click an app to add or remove it") {
             Text("\(chosen.count) of \(NotchApp.maximum)")
-                .font(.system(size: 13).monospacedDigit()).foregroundStyle(NotchTheme.secondary)
+                .font(.system(size: TextSize.body).monospacedDigit()).foregroundStyle(NotchTheme.secondary)
         }
         SettingsRow(title: "Search") {
             TextField("App name", text: $query)
-                .textFieldStyle(.plain).font(.system(size: 13))
+                .textFieldStyle(.plain).font(.system(size: TextSize.body))
                 .padding(.horizontal, 12).padding(.vertical, 7)
                 .background(Capsule().fill(NotchTheme.tile))
                 .frame(width: 240)
@@ -258,11 +258,11 @@ struct AppsSection: View {
         } label: {
             VStack(spacing: 4) {
                 Image(nsImage: app.icon).resizable().frame(width: 40, height: 40)
-                Text(verbatim: app.name).font(.system(size: 11)).lineLimit(1)
+                Text(verbatim: app.name).font(.system(size: TextSize.caption)).lineLimit(1)
             }
             .padding(6)
             .frame(maxWidth: .infinity)
-            .background(RoundedRectangle(cornerRadius: 12).fill(isOn ? AnyShapeStyle(.tint.opacity(0.22)) : AnyShapeStyle(.clear)))
+            .background(RoundedRectangle(cornerRadius: Radius.block).fill(isOn ? AnyShapeStyle(.tint.opacity(0.22)) : AnyShapeStyle(.clear)))
             .overlay(alignment: .topTrailing) {
                 if isOn { Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint).padding(5) }
             }

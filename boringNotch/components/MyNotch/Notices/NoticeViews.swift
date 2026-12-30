@@ -59,7 +59,7 @@ struct NoticeLine<Leading: View, Trailing: View>: View {
             Color.clear.frame(width: notchWidth)
             HStack(spacing: 8) { trailing() }.frame(width: side, alignment: .trailing)
         }
-        .font(.system(size: 13, weight: .semibold).monospacedDigit())
+        .font(.system(size: TextSize.body, weight: .semibold).monospacedDigit())
         .foregroundStyle(NotchTheme.text)
         .frame(height: height)
         .accessibilityElement(children: .combine)
@@ -88,8 +88,8 @@ private struct NoticeTexts: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            title.font(.system(size: 15, weight: .bold)).lineLimit(1)
-            detail.font(.system(size: 12.5).monospacedDigit()).foregroundStyle(NotchTheme.secondary).lineLimit(1)
+            title.font(.system(size: TextSize.title, weight: .bold)).lineLimit(1)
+            detail.font(.system(size: TextSize.body).monospacedDigit()).foregroundStyle(NotchTheme.secondary).lineLimit(1)
         }
         .accessibilityElement(children: .combine)
     }
@@ -135,7 +135,7 @@ private struct TimerEndBody: View {
     var body: some View {
         ZStack {
             Circle().fill(NotchViews.timer.accent.opacity(0.18))
-            Image(systemName: end.icon).font(.system(size: 15, weight: .bold))
+            Image(systemName: end.icon).font(.system(size: TextSize.title, weight: .bold))
                 .foregroundStyle(NotchViews.timer.accent)
         }
         .frame(width: 36, height: 36)
@@ -197,7 +197,7 @@ struct NoticeButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title).font(.system(size: 12.5, weight: .semibold))
+            Text(title).font(.system(size: TextSize.body, weight: .semibold))
                 .foregroundStyle(isProminent ? NotchTheme.onAccent : NotchTheme.text)
                 .padding(.horizontal, 13).frame(height: 30)
                 .background(Capsule().fill(.white.opacity(isProminent ? 0.96 : 0.14)))
@@ -358,7 +358,7 @@ private struct GlassBubble<Content: View>: View {
 
     var body: some View {
         HStack(spacing: 9) { content() }
-            .font(.system(size: 13, weight: .semibold).monospacedDigit())
+            .font(.system(size: TextSize.body, weight: .semibold).monospacedDigit())
             .foregroundStyle(.white)
             .padding(.horizontal, 16)
             .frame(maxWidth: NoticeBubble.maximumWidth)

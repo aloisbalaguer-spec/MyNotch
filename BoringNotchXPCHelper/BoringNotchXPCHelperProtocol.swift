@@ -22,6 +22,9 @@ import Foundation
     func setScreenBrightness(_ value: Float, with reply: @escaping (Bool) -> Void)
     // Bluetooth devices and their battery, as reported by macOS (JSON)
     func bluetoothReport(with reply: @escaping (Data?) -> Void)
+    // Windows of other apps (Accessibility, performed by the helper). Frames use a top-left origin
+    func placeWindow(_ id: UInt32, of pid: Int32, in frame: CGRect, raises: Bool, with reply: @escaping (Bool, CGRect) -> Void)
+    func windowTitle(_ id: UInt32, of pid: Int32, with reply: @escaping (String?) -> Void)
 }
 
 /*

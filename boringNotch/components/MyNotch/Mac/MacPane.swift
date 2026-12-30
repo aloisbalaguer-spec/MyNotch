@@ -42,12 +42,12 @@ struct MacPane: View {
         let parts = MacFormat.parts(metric, sample)
         return VStack(alignment: .leading, spacing: 2 * scale) {
             HStack(alignment: .firstTextBaseline, spacing: 5 * scale) {
-                Text(verbatim: parts.number).font(.system(size: 58 * scale, weight: .bold).monospacedDigit())
+                Text(verbatim: parts.number).font(.system(size: TextSize.hero * scale, weight: .bold).monospacedDigit())
                     .contentTransition(.numericText())
-                Text(verbatim: parts.unit).font(.system(size: 23 * scale, weight: .bold)).opacity(0.7)
+                Text(verbatim: parts.unit).font(.system(size: TextSize.large * scale, weight: .bold)).opacity(0.7)
             }
             .frame(height: 56 * scale)
-            Text(verbatim: MacFormat.detail(metric, sample)).font(.system(size: 12.5 * scale)).foregroundStyle(NotchTheme.secondary)
+            Text(verbatim: MacFormat.detail(metric, sample)).font(.system(size: TextSize.body * scale)).foregroundStyle(NotchTheme.secondary)
         }
         .animation(.easeOut(duration: 0.3), value: parts.number)
         .shadow(color: .black.opacity(0.6), radius: 6)
@@ -59,7 +59,7 @@ struct MacPane: View {
     private func pill(_ option: MacMetric) -> some View {
         let isOn = option == metric
         return Button { withAnimation(NotchTheme.openAnimation) { metric = option } } label: {
-            Text(option.label).font(.system(size: 12.5 * scale, weight: .semibold))
+            Text(option.label).font(.system(size: TextSize.body * scale, weight: .semibold))
                 .foregroundStyle(isOn ? NotchTheme.onAccent : NotchTheme.text)
                 .padding(.horizontal, 12 * scale).padding(.vertical, 6 * scale)
                 .background(Capsule().fill(isOn ? option.tint : NotchTheme.track))
@@ -203,11 +203,11 @@ struct MacSlot: View {
     var body: some View {
         let sample = monitor.current ?? (isPreview ? MacMonitor.example.last : nil)
         HStack(spacing: 5) {
-            Image(systemName: showsNetwork ? "arrow.down" : "cpu").font(.system(size: 11.5, weight: .semibold))
+            Image(systemName: showsNetwork ? "arrow.down" : "cpu").font(.system(size: TextSize.caption, weight: .semibold))
                 .foregroundStyle(showsNetwork ? MacMetric.network.tint : MacMetric.processor.tint)
             if let sample {
                 let parts = MacFormat.parts(showsNetwork ? .network : .processor, sample)
-                Text(verbatim: parts.number + " " + parts.unit).font(.system(size: 12, weight: .semibold).monospacedDigit()).fixedSize()
+                Text(verbatim: parts.number + " " + parts.unit).font(.system(size: TextSize.body, weight: .semibold).monospacedDigit()).fixedSize()
             }
         }
         .onAppear { if !isPreview { monitor.watch(viewer, every: 2) } }

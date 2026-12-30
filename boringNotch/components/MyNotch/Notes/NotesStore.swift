@@ -36,6 +36,8 @@ final class NotesStore {
         didSet { Defaults[.noteTasks] = tasks }
     }
 
+    let undo = RemovalUndo()
+
     var remaining: Int { tasks.count { !$0.isDone } }
 
     /// Faux si le texte est vide : le champ garde alors le clavier sans rien ajouter.
@@ -51,5 +53,14 @@ final class NotesStore {
         tasks = tasks.map { $0.id == task.id ? NoteTask(id: $0.id, text: $0.text, isDone: !$0.isDone) : $0 }
     }
 
-    func remove(_ task: NoteTask) { tasks = tasks.filter { $0.id != task.id } }
+    func remove(_ task: NoteTask) {
+        guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
+        tasks = tasks.filter { $0.id != task.id }
+        undo.offer { [weak self] in
+            guard let self, !self.tasks.contains(where: { $0.id == task.id }) else { return }
+            var updated = self.tasks
+            updated.insert(task, at: min(index, updated.count))
+            self.tasks = updated
+        }
+    }
 }

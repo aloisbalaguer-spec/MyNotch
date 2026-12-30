@@ -26,6 +26,7 @@ struct ContentView: View {
     private let clock = NotchClock.shared
     private let weather = WeatherManager.shared
     private let notices = NoticeCenter.shared
+    private let snap = SnapCenter.shared
     @ObservedObject private var shelf = ShelfStateViewModel.shared
     @State private var hoverTask: Task<Void, Never>?
     @State private var isHovering: Bool = false
@@ -194,7 +195,7 @@ struct ContentView: View {
                         //                    }
                         //                    .keyboardShortcut("E", modifiers: .command)
                     }
-                if vm.notchState == .open && !vm.isShowingWelcome {
+                if vm.notchState == .open && !vm.isShowingWelcome && !snap.isShowing(vm) {
                     UnderNotchBar(vm: vm)
                         .transition(.opacity.combined(with: .offset(y: -14)))
                 }
@@ -281,6 +282,8 @@ struct ContentView: View {
                 Group {
                     if vm.isShowingWelcome {
                         NotchWelcomeView(headerHeight: NotchMetrics.headerHeight(closedHeight: vm.closedNotchSize.height))
+                    } else if snap.isShowing(vm) {
+                        SnapPane()
                     } else {
                         OpenNotchView()
                     }

@@ -93,7 +93,7 @@ private struct Constellation: View {
                             y: places[index].y)
                 }
                 if devices.isEmpty {
-                    Text("No device connected").font(.system(size: 13)).foregroundStyle(NotchTheme.secondary)
+                    Text("Connect headphones or a mouse: their battery will show here.").font(.system(size: TextSize.body)).foregroundStyle(NotchTheme.secondary)
                         .position(x: ConstellationLayout.center.x, y: 156)
                 }
             }
@@ -109,8 +109,8 @@ private struct Constellation: View {
                 fraction: Double(macLevel) / 100, color: BluetoothDevice.color(for: macLevel), lineWidth: 6)
             VStack(spacing: 2) {
                 Image(systemName: isCharging ? "laptopcomputer.and.arrow.down" : "laptopcomputer")
-                    .font(.system(size: 23, weight: .medium)).frame(height: 28)
-                Text(verbatim: "\(macLevel) %").font(.system(size: 14.5, weight: .bold).monospacedDigit())
+                    .font(.system(size: TextSize.large, weight: .medium)).frame(height: 28)
+                Text(verbatim: "\(macLevel) %").font(.system(size: TextSize.title, weight: .bold).monospacedDigit())
             }
         }
         .frame(width: 92, height: 92)
@@ -160,7 +160,7 @@ private struct DeviceNode: View {
             NotchRing(
                 fraction: Double(device.level ?? 0) / 100, color: BluetoothDevice.color(for: device.level),
                 lineWidth: 4)
-            Image(systemName: device.icon).font(.system(size: 20, weight: .medium))
+            Image(systemName: device.icon).font(.system(size: TextSize.large, weight: .medium))
         }
         .frame(width: 58, height: 58)
         .scaleEffect(0.95)
@@ -169,14 +169,14 @@ private struct DeviceNode: View {
     private var texts: some View {
         VStack(alignment: isLeft ? .trailing : .leading, spacing: 1) {
             if let level = device.level, showLevel {
-                Text(verbatim: "\(level) %").font(.system(size: 15, weight: .bold).monospacedDigit())
+                Text(verbatim: "\(level) %").font(.system(size: TextSize.title, weight: .bold).monospacedDigit())
             }
             if showName {
-                Text(verbatim: device.name).font(.system(size: 12)).foregroundStyle(NotchTheme.secondary)
+                Text(verbatim: device.name).font(.system(size: TextSize.body)).foregroundStyle(NotchTheme.secondary)
                     .lineLimit(2).multilineTextAlignment(isLeft ? .trailing : .leading)
             }
             if let parts = device.partsText {
-                Text(verbatim: parts).font(.system(size: 11).monospacedDigit())
+                Text(verbatim: parts).font(.system(size: TextSize.caption).monospacedDigit())
                     .foregroundStyle(NotchTheme.secondary).lineLimit(1)
             }
         }

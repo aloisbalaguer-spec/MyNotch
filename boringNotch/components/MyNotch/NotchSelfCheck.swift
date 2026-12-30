@@ -28,13 +28,16 @@ enum NotchSelfCheck {
             checkLayouts()
             checkNotices()
             checkNewRules()
+            checkSnapRules()
             if runs("notch") { await checkNotch() }
             if runs("welcome") { await checkWelcome() }
             if runs("fluidity") { await checkFluidity() }
             if runs("settings") { await checkSettings() }
+            if runs("preview") { await checkPreviewAlignment() }
             if runs("search") { await checkSettingsSearch() }
             if runs("photos") { await photographSettings() }
             if runs("extras") { await checkExtras() }
+            if runs("snap") { await checkSnap() }
             // Avec des réglages passés en argument, ils masqueraient ceux des profils.
             if runs("services") {
                 await checkProfiles()
@@ -47,7 +50,7 @@ enum NotchSelfCheck {
         }
     }
 
-    /// `--part notch|welcome|fluidity|settings|search|photos|extras|services` : une seule partie, pour les lancer en même temps.
+    /// `--part notch|welcome|fluidity|settings|preview|search|photos|extras|snap|services` : une seule partie, pour les lancer en même temps.
     private static func runs(_ part: String) -> Bool {
         let arguments = CommandLine.arguments
         guard let index = arguments.firstIndex(of: "--part"), index + 1 < arguments.count else { return true }

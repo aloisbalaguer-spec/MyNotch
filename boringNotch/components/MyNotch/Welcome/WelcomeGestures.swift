@@ -35,13 +35,13 @@ struct WelcomeGestures: View {
                 .clipped()
                 .padding(.bottom, 7)
                 .accessibilityHidden(true)
-            Text(title).font(.system(size: 12.5, weight: .semibold))
-            Text(detail).font(.system(size: 11.5)).foregroundStyle(NotchTheme.secondary)
+            Text(title).font(.system(size: TextSize.body, weight: .semibold))
+            Text(detail).font(.system(size: TextSize.caption)).foregroundStyle(NotchTheme.secondary)
         }
         .lineLimit(1)
         .padding(.bottom, 9)
         .background(NotchTheme.tile)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Radius.block, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }
@@ -104,7 +104,7 @@ private extension MiniNotch where Content == MiniLines {
 private struct MiniLines: View {
     var body: some View {
         HStack(spacing: 8) {
-            RoundedRectangle(cornerRadius: 5).fill(.tint).frame(width: 20, height: 20)
+            RoundedRectangle(cornerRadius: Radius.tiny).fill(.tint).frame(width: 20, height: 20)
             VStack(alignment: .leading, spacing: 5) {
                 Capsule().fill(NotchTheme.text).frame(width: 52, height: 4)
                 Capsule().fill(NotchTheme.track).frame(width: 68, height: 4)
@@ -151,7 +151,7 @@ private struct SwipeDemo: View {
                         .overlay(alignment: .leading) { Capsule().fill(.tint).frame(width: 14, height: 5).offset(x: 20 * page) }
                     HStack(spacing: 0) {
                         ForEach(["music.note", "calendar", "timer"], id: \.self) {
-                            Image(systemName: $0).font(.system(size: 15, weight: .medium)).foregroundStyle(.tint).frame(width: 122)
+                            Image(systemName: $0).font(.system(size: TextSize.title, weight: .medium)).foregroundStyle(.tint).frame(width: 122)
                         }
                     }
                     .offset(x: 122 * (1 - page))

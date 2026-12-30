@@ -56,9 +56,9 @@ private struct ShelfEmpty: View {
             .scaleEffect(scale)
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 5) {
-                Text("Nothing on the shelf").font(.system(size: 17 * scale, weight: .bold))
+                Text("Nothing on the shelf").font(.system(size: TextSize.title * scale, weight: .bold))
                 Text("Drag a file, a link or text to the notch. It waits here without leaving its original place.")
-                    .font(.system(size: 13 * scale)).foregroundStyle(NotchTheme.secondary)
+                    .font(.system(size: TextSize.body * scale)).foregroundStyle(NotchTheme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(width: 290 * scale, alignment: .leading)
@@ -66,9 +66,9 @@ private struct ShelfEmpty: View {
     }
 
     private func sheet(_ icon: String, _ color: Color) -> some View {
-        RoundedRectangle(cornerRadius: 9).fill(Color(rgb: 0x26272D))
-            .overlay(RoundedRectangle(cornerRadius: 9).stroke(.white.opacity(0.14)))
-            .overlay(Image(systemName: icon).font(.system(size: 20)).foregroundStyle(color.opacity(0.8)))
+        RoundedRectangle(cornerRadius: Radius.small).fill(Color(rgb: 0x26272D))
+            .overlay(RoundedRectangle(cornerRadius: Radius.small).stroke(.white.opacity(0.14)))
+            .overlay(Image(systemName: icon).font(.system(size: TextSize.large)).foregroundStyle(color.opacity(0.8)))
             .frame(width: 52, height: 64)
             .shadow(color: .black.opacity(0.4), radius: 5, y: 3)
     }
@@ -128,7 +128,7 @@ private struct ShelfCarousel: View {
         return HStack(spacing: 6) {
             step("chevron.left", "Previous", -1)
             VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: item.displayName).font(.system(size: 13 * scale, weight: .semibold))
+                Text(verbatim: item.displayName).font(.system(size: TextSize.body * scale, weight: .semibold))
                     .lineLimit(1).truncationMode(.middle)
                 if let problem = actions.problem {
                     Text(problem).foregroundStyle(NotchTheme.negative)
@@ -136,7 +136,7 @@ private struct ShelfCarousel: View {
                     Text("\(index + 1) of \(shelf.items.count)").foregroundStyle(NotchTheme.secondary)
                 }
             }
-            .font(.system(size: 11.5 * scale).monospacedDigit())
+            .font(.system(size: TextSize.caption * scale).monospacedDigit())
             .lineLimit(1)
             step("chevron.right", "Next", 1)
             Spacer(minLength: 10)
@@ -151,7 +151,7 @@ private struct ShelfCarousel: View {
 
     private func step(_ icon: String, _ label: LocalizedStringKey, _ value: Int) -> some View {
         let isPossible = shelf.items.indices.contains(index + value)
-        return NotchIconButton(icon: icon, label: label, diameter: 26 * scale, iconSize: 11 * scale) {
+        return NotchIconButton(icon: icon, label: label, diameter: 26 * scale, iconSize: TextSize.caption * scale) {
             currentID = shelf.items[index + value].id
         }
         .disabled(!isPossible)
@@ -185,7 +185,7 @@ private struct ShelfActionButton: View {
     var body: some View {
         Button(action: perform) {
             Image(systemName: action.icon)
-                .font(.system(size: 13.5 * scale, weight: .semibold))
+                .font(.system(size: TextSize.body * scale, weight: .semibold))
                 .foregroundStyle(isHovering ? NotchTheme.onAccent : NotchTheme.text)
                 .frame(width: 32 * scale, height: 32 * scale)
                 .background(Circle().fill(isHovering ? action.color : .white.opacity(0.12)))
@@ -225,7 +225,7 @@ private struct ShelfCard: View {
             .resizable()
             .interpolation(.high)
             .aspectRatio(contentMode: .fit)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .clipShape(RoundedRectangle(cornerRadius: Radius.small))
             .frame(width: size, height: size)
             .shadow(color: .black.opacity(0.45), radius: 9, y: 6)
             .overlay {
@@ -284,16 +284,16 @@ private struct ShelfDestinations: View {
         let isTargeted = target == destination
         let isPossible = destination != .pdf || hasOnlyImages
         return VStack(spacing: 9) {
-            Image(systemName: destination.icon).font(.system(size: 25, weight: .medium))
+            Image(systemName: destination.icon).font(.system(size: TextSize.display, weight: .medium))
                 .foregroundStyle(destination.color)
-            Text(destination.label).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            Text(destination.label).font(.system(size: TextSize.title, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
         }
         .padding(.horizontal, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
-            RoundedRectangle(cornerRadius: 20)
+            RoundedRectangle(cornerRadius: Radius.tile)
                 .fill(isTargeted ? AnyShapeStyle(destination.color.opacity(0.3)) : AnyShapeStyle(Color(rgb: 0x191A1F))))
-        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(isTargeted ? destination.color : .clear, lineWidth: 2))
+        .overlay(RoundedRectangle(cornerRadius: Radius.tile).strokeBorder(isTargeted ? destination.color : .clear, lineWidth: 2))
         .scaleEffect(isTargeted ? 1.03 : 1)
         .opacity(isPossible ? 1 : 0.35)
         .animation(.easeOut(duration: 0.18), value: isTargeted)
@@ -360,10 +360,10 @@ struct ShelfSlot: View {
                         .rotationEffect(.degrees(Double(index * 11 - 7)))
                         .offset(x: CGFloat(index - 1) * 6)
                 }
-                if shelf.isEmpty { Image(systemName: "tray.fill").font(.system(size: 13)) }
+                if shelf.isEmpty { Image(systemName: "tray.fill").font(.system(size: TextSize.body)) }
             }
             .frame(width: 34)
-            Text(verbatim: "\(count)").font(.system(size: 13, weight: .semibold).monospacedDigit())
+            Text(verbatim: "\(count)").font(.system(size: TextSize.body, weight: .semibold).monospacedDigit())
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("\(count) on the shelf"))
@@ -376,7 +376,7 @@ private struct MiniThumbnail: View {
 
     var body: some View {
         Image(nsImage: image ?? item.icon).resizable().aspectRatio(contentMode: .fit)
-            .clipShape(RoundedRectangle(cornerRadius: 3))
+            .clipShape(RoundedRectangle(cornerRadius: Radius.tiny))
             .frame(width: 21, height: 21)
             .shadow(color: .black.opacity(0.6), radius: 1.5)
             .task {

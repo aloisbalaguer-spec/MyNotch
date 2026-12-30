@@ -49,7 +49,7 @@ enum NotchMetrics {
 
 let windowSize: CGSize = .init(
     width: NotchMetrics.largestOpenSize.width + 2 * shadowPadding,
-    height: max(NotchMetrics.largestOpenSize.height + TabBarStyle.bottom.detachedHeight, NotchMetrics.maximumHeaderHeight + Welcome.maximumHeight)
+    height: max(NotchMetrics.largestOpenSize.height + TabBarStyle.bottom.detachedHeight + GlassTabBar.nameHeight, NotchMetrics.maximumHeaderHeight + Welcome.maximumHeight)
         + shadowPadding)
 
 enum MusicPlayerImageSizes {

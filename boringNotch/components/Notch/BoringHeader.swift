@@ -69,7 +69,7 @@ struct BoringHeader<Leading: View>: View {
     private func headerButton(
         _ icon: String, _ label: LocalizedStringKey, action: @escaping () -> Void
     ) -> some View {
-        NotchIconButton(icon: icon, label: label, diameter: 26, iconSize: 12, tint: NotchTheme.secondary,
+        NotchIconButton(icon: icon, label: label, diameter: 26, iconSize: TextSize.body, tint: NotchTheme.secondary,
             action: action)
     }
 }

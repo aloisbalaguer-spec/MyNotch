@@ -98,7 +98,7 @@ struct ClosedNotchView: View {
                     .resizable()
                     .aspectRatio(contentMode: .fill)
                     .frame(width: side, height: side)
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .clipShape(RoundedRectangle(cornerRadius: Radius.tiny))
             case .visualizer:
                 Group {
                     if useMusicVisualizer {

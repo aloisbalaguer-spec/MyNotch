@@ -101,31 +101,34 @@ struct OpenNotchView: View {
     }
 }
 
-/// Le nom de l'onglet, ou celui de l'app sous la souris.
+/// Le nom de l'app sous la souris ; celui de l'onglet est déjà dans la barre.
 private struct PaneTitle: View {
     let module: NotchViews
 
     var body: some View {
         if module == .apps, let app = AppLauncher.shared.hovered {
             AppCaption(app: app)
-        } else {
-            Text(module.label).font(.system(size: 13, weight: .semibold)).foregroundStyle(NotchTheme.text)
         }
     }
 }
 
-/// Message centré d'un panneau sans contenu.
+/// Message centré d'un panneau sans contenu : ce qu'il faut faire, puis ce qui se passera.
 struct NotchEmptyPane: View {
     let icon: String
+    var title: LocalizedStringKey?
     let message: LocalizedStringKey
     var actionTitle: LocalizedStringKey?
     var action: () -> Void = {}
 
     var body: some View {
         VStack(spacing: 10) {
-            Image(systemName: icon).font(.system(size: 22)).foregroundStyle(NotchTheme.secondary)
-            Text(message).font(.system(size: 13)).foregroundStyle(NotchTheme.secondary)
-                .multilineTextAlignment(.center)
+            Image(systemName: icon).font(.system(size: TextSize.large)).foregroundStyle(NotchTheme.secondary)
+            VStack(spacing: 4) {
+                if let title { Text(title).font(.system(size: TextSize.title, weight: .semibold)) }
+                Text(message).font(.system(size: TextSize.body)).foregroundStyle(NotchTheme.secondary)
+            }
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: 400)
             if let actionTitle { NotchCapsuleButton(title: actionTitle, action: action) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

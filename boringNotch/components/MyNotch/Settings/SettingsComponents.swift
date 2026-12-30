@@ -39,7 +39,7 @@ struct SettingsCard<Content: View>: View {
             .padding(.bottom, -1)
             .padding(.horizontal, 18)
             .background(SettingsStyle.card)
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
     }
 }
 
@@ -60,10 +60,10 @@ struct MoreOptions<Content: View>: View {
                 }
             } label: {
                 HStack(spacing: 8) {
-                    Text("More options").font(.system(size: 14.5, weight: .semibold))
-                    Text(verbatim: "\(count)").font(.system(size: 13).monospacedDigit()).foregroundStyle(NotchTheme.secondary)
+                    Text("More options").font(.system(size: TextSize.title, weight: .semibold))
+                    Text(verbatim: "\(count)").font(.system(size: TextSize.body).monospacedDigit()).foregroundStyle(NotchTheme.secondary)
                     Spacer()
-                    Image(systemName: "chevron.down").font(.system(size: 12, weight: .bold))
+                    Image(systemName: "chevron.down").font(.system(size: TextSize.body, weight: .bold))
                         .foregroundStyle(NotchTheme.secondary)
                         .rotationEffect(.degrees(isExpanded ? 180 : 0))
                 }
@@ -91,7 +91,7 @@ private struct SearchTarget: ViewModifier {
         content.background {
             if let motion, motion.target == title {
                 let turn = motion.targetTurn
-                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.tint.opacity(0.2))
+                RoundedRectangle(cornerRadius: Radius.block, style: .continuous).fill(.tint.opacity(0.2))
                     .padding(.horizontal, -10).padding(.vertical, 3)
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(SettingsView.pageSpace)).midY } action: {
                         motion.targetMoved(to: $0, header: headerHeight, turn: turn)
@@ -127,9 +127,9 @@ struct SettingsRow<Control: View>: View {
     var body: some View {
         HStack(spacing: 20) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 14.5, weight: .medium))
+                Text(title).font(.system(size: TextSize.title, weight: .medium))
                 if let detail {
-                    Text(detail).font(.system(size: 12.5)).foregroundStyle(NotchTheme.secondary)
+                    Text(detail).font(.system(size: TextSize.body)).foregroundStyle(NotchTheme.secondary)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -151,7 +151,7 @@ struct SettingsTitle: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 13, weight: .semibold))
+            .font(.system(size: TextSize.body, weight: .semibold))
             .foregroundStyle(NotchTheme.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 24)
@@ -217,7 +217,7 @@ struct SettingsSlider: View {
                 Slider(value: $value, in: range, step: step) { Text(title) }
                     .labelsHidden().frame(width: 180)
                 Text(valueText)
-                    .font(.system(size: 13).monospacedDigit())
+                    .font(.system(size: TextSize.body).monospacedDigit())
                     .foregroundStyle(NotchTheme.secondary)
                     .frame(width: 56, alignment: .trailing)
             }
@@ -230,7 +230,7 @@ struct SettingsBadge: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 12.5, weight: .semibold))
+            .font(.system(size: TextSize.body, weight: .semibold))
             .foregroundStyle(NotchTheme.secondary)
             .padding(.horizontal, 11).padding(.vertical, 5)
             .background(Capsule().fill(NotchTheme.tile))
@@ -296,7 +296,7 @@ struct SlidingSegment<ID: Hashable>: View {
     private var index: Int? { items.firstIndex { $0.id == selection } }
 
     private func label(_ text: LocalizedStringKey) -> some View {
-        Text(text).font(.system(size: 13, weight: .semibold))
+        Text(text).font(.system(size: TextSize.body, weight: .semibold))
             .padding(.horizontal, 13).padding(.vertical, 6).fixedSize()
     }
 }
@@ -353,8 +353,8 @@ struct SettingsChip: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                if let icon { Image(systemName: icon).font(.system(size: 11, weight: .semibold)) }
-                title.font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
+                if let icon { Image(systemName: icon).font(.system(size: TextSize.caption, weight: .semibold)) }
+                title.font(.system(size: TextSize.body, weight: .semibold)).lineLimit(1)
             }
             .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(NotchTheme.secondary))
             .padding(.horizontal, 11)
@@ -474,10 +474,10 @@ struct ModuleBadge: View {
 
     var body: some View {
         Image(systemName: module.icon)
-            .font(.system(size: 14, weight: .semibold))
+            .font(.system(size: TextSize.title, weight: .semibold))
             .foregroundStyle(module.accent)
             .frame(width: 32, height: 32)
-            .background(RoundedRectangle(cornerRadius: 10).fill(module.accent.opacity(0.15)))
+            .background(RoundedRectangle(cornerRadius: Radius.small).fill(module.accent.opacity(0.15)))
             .accessibilityHidden(true)
     }
 }
@@ -487,10 +487,10 @@ struct PageBadge: View {
 
     var body: some View {
         Image(systemName: icon)
-            .font(.system(size: 14, weight: .semibold))
+            .font(.system(size: TextSize.title, weight: .semibold))
             .foregroundStyle(.tint)
             .frame(width: 32, height: 32)
-            .background(RoundedRectangle(cornerRadius: 10).fill(.tint.opacity(0.15)))
+            .background(RoundedRectangle(cornerRadius: Radius.small).fill(.tint.opacity(0.15)))
             .accessibilityHidden(true)
     }
 }

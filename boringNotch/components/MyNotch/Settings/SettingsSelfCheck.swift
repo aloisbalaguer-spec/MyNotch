@@ -62,6 +62,18 @@ extension NotchSelfCheck {
         window.orderOut(nil)
     }
 
+    /// L'aperçu de l'accueil ne s'arrête jamais entre deux onglets, même ouvert plusieurs fois de suite.
+    static func checkPreviewAlignment() async {
+        for turn in 1...8 {
+            let (window, host) = await openSettings(SettingsMotion(), at: turn > 4 ? CGPoint(x: -4000, y: -4000) : nil)
+            let pages = horizontalScrolls(in: host).map { $0.contentView.bounds.minX / max(1, $0.contentView.bounds.width) }
+            print("pages", turn, pages)
+            expect(!pages.isEmpty && pages.allSatisfy { abs($0 - $0.rounded()) < 0.01 }, "aperçu posé sur un onglet \(turn)")
+            window.orderOut(nil)
+            window.contentView = nil
+        }
+    }
+
     static func checkSettingsSearch() async {
         checkSearch()
         let motion = SettingsMotion()
@@ -141,13 +153,16 @@ extension NotchSelfCheck {
     /// Les tuiles remplissent la grille sans se toucher ni dépasser.
     private static func checkMosaic(_ size: CGSize) {
         for size in [size, CGSize(width: 820, height: 560)] {
-            let frames = SettingsPage.allCases.map { MosaicGrid.frame($0, in: size) }
+            let frames = MosaicGrid.tiles.map { MosaicGrid.frame($0, in: size) }
             let window = CGRect(origin: .zero, size: size)
             expect(frames.allSatisfy { window.contains($0) && $0.width > 60 && $0.height > 40 }, "tuiles dans la fenêtre")
             let overlaps = frames.enumerated().contains { index, frame in
                 frames.dropFirst(index + 1).contains { $0.insetBy(dx: 1, dy: 1).intersects(frame) }
             }
             expect(!overlaps, "tuiles sans chevauchement")
+            let tabs = MosaicGrid.frame(.tabBar, in: size)
+            let icons = TabArrangement.current.all.map { MosaicGrid.frame(.module($0), in: size) }
+            expect(icons.allSatisfy(tabs.contains) && zip(icons, icons.dropFirst()).allSatisfy { $0.maxX + 6 < $1.minX }, "icônes rangées dans la tuile Onglets")
         }
     }
 

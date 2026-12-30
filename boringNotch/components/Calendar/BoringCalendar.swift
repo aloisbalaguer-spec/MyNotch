@@ -120,7 +120,7 @@ private struct MonthView: View {
             HStack(spacing: 0) {
                 Button { select(Date()) } label: {
                     Text(month.formatted(.dateTime.month(.wide).year()).localizedCapitalized)
-                        .font(.system(size: 14 * scale, weight: .bold)).lineLimit(1)
+                        .font(.system(size: TextSize.title * scale, weight: .bold)).lineLimit(1)
                 }
                 .buttonStyle(.plain)
                 .help(Text("Today"))
@@ -135,7 +135,7 @@ private struct MonthView: View {
                     Text(verbatim: symbol).frame(maxWidth: .infinity)
                 }
             }
-            .font(.system(size: 10.5 * scale, weight: .medium))
+            .font(.system(size: TextSize.caption * scale, weight: .medium))
             .foregroundStyle(NotchTheme.secondary)
             .frame(height: 14 * scale)
             .accessibilityHidden(true)
@@ -168,7 +168,7 @@ private struct MonthView: View {
     }
 
     private func step(_ icon: String, _ label: LocalizedStringKey, _ value: Int) -> some View {
-        NotchIconButton(icon: icon, label: label, diameter: 22 * scale, iconSize: 10 * scale) {
+        NotchIconButton(icon: icon, label: label, diameter: 22 * scale, iconSize: TextSize.caption * scale) {
             month = calendar.date(byAdding: .month, value: value, to: month) ?? month
         }
     }
@@ -181,7 +181,7 @@ private struct MonthView: View {
             Button { selectedDate = day } label: {
                 VStack(spacing: 1) {
                     Text(verbatim: "\(calendar.component(.day, from: day))")
-                        .font(.system(size: 11.5 * scale, weight: isSelected || isToday ? .bold : .medium).monospacedDigit())
+                        .font(.system(size: TextSize.caption * scale, weight: isSelected || isToday ? .bold : .medium).monospacedDigit())
                         .foregroundStyle(isSelected ? NotchTheme.onAccent : (isToday ? accent : NotchTheme.text))
                     HStack(spacing: 2) {
                         ForEach(Array((marks[day] ?? []).enumerated()), id: \.offset) { _, color in
@@ -191,7 +191,7 @@ private struct MonthView: View {
                     .frame(height: 3)
                 }
                 .frame(width: 25 * scale, height: 20 * scale)
-                .background(RoundedRectangle(cornerRadius: 7 * scale).fill(isSelected ? accent : .clear))
+                .background(RoundedRectangle(cornerRadius: Radius.small * scale).fill(isSelected ? accent : .clear))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -239,7 +239,7 @@ private struct DayView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5 * scale) {
-            Text(verbatim: title).font(.system(size: 14 * scale, weight: .bold)).padding(.leading, 4)
+            Text(verbatim: title).font(.system(size: TextSize.title * scale, weight: .bold)).padding(.leading, 4)
                 .frame(height: 19 * scale)
             if events.isEmpty {
                 empty
@@ -252,10 +252,10 @@ private struct DayView: View {
 
     private var empty: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Image(systemName: "sun.max").font(.system(size: 24, weight: .light))
+            Image(systemName: "sun.max").font(.system(size: TextSize.large, weight: .light))
                 .foregroundStyle(NotchTheme.secondary).padding(.bottom, 5)
-            Text("Nothing planned").font(.system(size: 17 * scale, weight: .bold))
-            Text("The day is yours.").font(.system(size: 12.5 * scale)).foregroundStyle(NotchTheme.secondary)
+            Text("Nothing planned").font(.system(size: TextSize.title * scale, weight: .bold))
+            Text("The day is yours.").font(.system(size: TextSize.body * scale)).foregroundStyle(NotchTheme.secondary)
         }
         .padding(.leading, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -336,17 +336,17 @@ private struct EventRow: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(event.title)
-                            .font(.system(size: 13.5 * scale, weight: .semibold))
+                            .font(.system(size: TextSize.body * scale, weight: .semibold))
                             .lineLimit(showFullEventTitles ? nil : 1)
                         if !event.detail.isEmpty {
                             Text(event.detail)
-                                .font(.system(size: 12 * scale).monospacedDigit())
+                                .font(.system(size: TextSize.body * scale).monospacedDigit())
                                 .foregroundStyle(NotchTheme.secondary)
                                 .lineLimit(1)
                         }
                     }
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold))
+                    Image(systemName: "chevron.right").font(.system(size: TextSize.caption, weight: .bold))
                         .foregroundStyle(NotchTheme.secondary).opacity(isHovering ? 1 : 0)
                         .accessibilityHidden(true)
                 }
@@ -355,7 +355,7 @@ private struct EventRow: View {
             .buttonStyle(.plain)
         }
         .padding(.horizontal, 7).padding(.vertical, 5 * scale)
-        .background(RoundedRectangle(cornerRadius: 10).fill(.white.opacity(isHovering ? 0.08 : 0)))
+        .background(RoundedRectangle(cornerRadius: Radius.small).fill(.white.opacity(isHovering ? 0.08 : 0)))
         .opacity(isPast ? 0.5 : 1)
         .onHover { isHovering = $0 }
         .animation(.easeOut(duration: 0.14), value: isHovering)
@@ -392,7 +392,7 @@ private struct EventCard: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12 * scale) {
-            NotchIconButton(icon: "chevron.left", label: "Back", diameter: 28 * scale, iconSize: 12 * scale, action: onBack)
+            NotchIconButton(icon: "chevron.left", label: "Back", diameter: 28 * scale, iconSize: TextSize.body * scale, action: onBack)
             VStack(alignment: .leading, spacing: 0) {
                 TimelineView(.everyMinute) { context in
                     HStack(spacing: 7) {
@@ -406,11 +406,11 @@ private struct EventCard: View {
                         }
                     }
                 }
-                .font(.system(size: 12.5 * scale, weight: .semibold)).foregroundStyle(NotchTheme.secondary)
-                Text(event.title).font(.system(size: 24 * scale, weight: .bold)).lineLimit(2)
+                .font(.system(size: TextSize.body * scale, weight: .semibold)).foregroundStyle(NotchTheme.secondary)
+                Text(event.title).font(.system(size: TextSize.large * scale, weight: .bold)).lineLimit(2)
                     .minimumScaleFactor(0.7).padding(.top, 3)
                 Text(verbatim: ["\(day), \(event.hours)", event.placeName].compactMap { $0 }.joined(separator: " · "))
-                    .font(.system(size: 13 * scale).monospacedDigit()).foregroundStyle(NotchTheme.secondary)
+                    .font(.system(size: TextSize.body * scale).monospacedDigit()).foregroundStyle(NotchTheme.secondary)
                     .lineLimit(2).padding(.top, 3)
                 Spacer(minLength: 6)
                 HStack(spacing: 8) {
@@ -435,7 +435,7 @@ private struct EventCard: View {
     ) -> some View {
         Button(action: action) {
             Label(title, systemImage: icon)
-                .font(.system(size: 13 * scale, weight: .semibold))
+                .font(.system(size: TextSize.body * scale, weight: .semibold))
                 .foregroundStyle(isProminent ? NotchTheme.onAccent : NotchTheme.text)
                 .padding(.horizontal, 14).frame(height: 32 * scale)
                 .background(Capsule().fill(.white.opacity(isProminent ? 0.96 : 0.12)))
@@ -456,7 +456,7 @@ private struct EventCard: View {
                 Text("and \(event.participants.count - Self.maximumNames) more").foregroundStyle(NotchTheme.secondary)
             }
         }
-        .font(.system(size: 13 * scale))
+        .font(.system(size: TextSize.body * scale))
         .padding(.top, 4)
     }
 }

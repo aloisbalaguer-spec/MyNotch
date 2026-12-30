@@ -71,7 +71,7 @@ private struct WeatherContent: View {
                         Text(verbatim: "↓ \(unit.format(today.low))   ↑ \(unit.format(today.high))")
                     }
                 }
-                .font(.system(size: 13 * scale).monospacedDigit())
+                .font(.system(size: TextSize.body * scale).monospacedDigit())
                 .foregroundStyle(.white.opacity(0.88))
                 .padding(.top, 2)
             }
@@ -93,13 +93,13 @@ private struct WeatherContent: View {
         return HStack(spacing: 12 * scale) {
             WeatherIcon(sky: sky, size: 34 * scale).frame(width: 44 * scale)
             Text(verbatim: unit.format(shown))
-                .font(.system(size: 46 * scale, weight: .bold).monospacedDigit())
+                .font(.system(size: TextSize.hero * scale, weight: .bold).monospacedDigit())
                 .tracking(-1.5)
                 .frame(height: 44 * scale)
             VStack(alignment: .leading, spacing: 1) {
-                Text(sky.label).font(.system(size: 15 * scale, weight: .bold))
+                Text(sky.label).font(.system(size: TextSize.title * scale, weight: .bold))
                 Text(verbatim: detail(at: date))
-                    .font(.system(size: 13 * scale).monospacedDigit()).foregroundStyle(.white.opacity(0.88))
+                    .font(.system(size: TextSize.body * scale).monospacedDigit()).foregroundStyle(.white.opacity(0.88))
             }
             .lineLimit(1)
         }
@@ -185,7 +185,7 @@ private struct WeatherCurve: View {
             let bar = CGRect(
                 x: shape.x(Double(hour)) + 5, y: shape.floor - height, width: shape.x(1) - 10, height: height)
             context.fill(
-                Path(roundedRect: bar, cornerRadius: 4), with: .color(Color(rgb: 0x5AAEFF).opacity(0.18 + risk / 260)))
+                Path(roundedRect: bar, cornerRadius: Radius.tiny), with: .color(Color(rgb: 0x5AAEFF).opacity(0.18 + risk / 260)))
         }
         var line = Path()
         for (index, value) in samples.enumerated() {
@@ -219,7 +219,7 @@ private struct WeatherCurve: View {
             WeatherIcon(sky: report.sky(at: date), size: 15 * scale)
                 .position(x: shape.x(hour), y: shape.y(report.temperature(at: date)) - 17 * scale)
             Text(verbatim: date.formatted(.dateTime.hour()))
-                .font(.system(size: 11.5 * scale).monospacedDigit()).foregroundStyle(.white.opacity(0.88))
+                .font(.system(size: TextSize.caption * scale).monospacedDigit()).foregroundStyle(.white.opacity(0.88))
                 .fixedSize()
                 .position(x: shape.x(hour), y: shape.size.height * 0.91)
         }
@@ -259,7 +259,7 @@ struct WeatherSlot: View {
                 Text(verbatim: unit.format(report.temperature))
             }
         }
-        .font(.system(size: 13, weight: .semibold).monospacedDigit())
+        .font(.system(size: TextSize.body, weight: .semibold).monospacedDigit())
         .fixedSize()
         .accessibilityElement(children: .combine)
     }

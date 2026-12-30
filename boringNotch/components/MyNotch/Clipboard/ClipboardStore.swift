@@ -115,6 +115,7 @@ final class ClipboardStore {
     private(set) var isAllowed = true
     /// Dernière copie recopiée depuis l'encoche, le temps d'afficher « Copié ».
     private(set) var copied: UUID?
+    let undo = RemovalUndo()
 
     @ObservationIgnored private let board: NSPasteboard
     @ObservationIgnored private var lastChange = 0
@@ -201,8 +202,22 @@ final class ClipboardStore {
         }
     }
 
-    func remove(_ item: ClipItem) { items = items.filter { $0.id != item.id } }
-    func clear() { items = [] }
+    func remove(_ item: ClipItem) {
+        guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+        items = items.filter { $0.id != item.id }
+        undo.offer { [weak self] in
+            guard let self, !self.items.contains(where: { self.isSame($0, item) }) else { return }
+            var updated = self.items
+            updated.insert(item, at: min(index, updated.count))
+            self.items = Array(updated.prefix(Self.maximum))
+        }
+    }
+
+    /// Tout effacer est définitif : rien ne reste en mémoire, pas même pour annuler.
+    func clear() {
+        items = []
+        undo.forget()
+    }
 
     static func samples(at now: Date) -> [ClipItem] {
         [

@@ -32,8 +32,10 @@ class BoringViewModel: NSObject, ObservableObject {
     @Published var isHoveringCalendar: Bool = false
     @Published var isBatteryPopoverActive: Bool = false
     @Published var isEditingNote: Bool = false
+    /// Une fenêtre est en train d'être rangée.
+    @Published var isSnapping: Bool = false
     /// L'encoche reste ouverte même si la souris la quitte.
-    var isHeldOpen: Bool { isBatteryPopoverActive || isEditingNote }
+    var isHeldOpen: Bool { isBatteryPopoverActive || isEditingNote || isSnapping }
 
     @Published var screenUUID: String?
 
@@ -236,6 +238,7 @@ class BoringViewModel: NSObject, ObservableObject {
         self.closedNotchSize = self.notchSize
         self.notchState = .closed
         self.isBatteryPopoverActive = false
+        if isSnapping { SnapCenter.shared.hostClosed() }
         if isEditingNote {
             isEditingNote = false
             NotchKeyboard.release()

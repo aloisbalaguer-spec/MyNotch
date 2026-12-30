@@ -140,7 +140,12 @@ extension NotchSelfCheck {
         task.map(store.toggle)
         expect(store.tasks.last?.isDone == true, "tâche cochée")
         store.tasks.last.map(store.remove)
-        expect(store.tasks == before, "tâche retirée")
+        expect(store.tasks == before && store.undo.isOffered, "tâche retirée")
+        store.undo.undo()
+        expect(store.tasks.count == before.count + 1 && store.tasks.last?.text == "Essai", "tâche remise")
+        store.tasks.last.map(store.remove)
+        store.undo.forget()
+        expect(store.tasks == before, "tâche retirée pour de bon")
 
         guard Defaults[.showNotes] else { return }
         let vm = BoringViewModel(screenUUID: NSScreen.main?.displayUUID)

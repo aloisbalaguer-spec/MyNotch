@@ -24,6 +24,24 @@ enum NotchTheme {
     static let tabAnimation = Animation.timingCurve(0.22, 0.8, 0.24, 1, duration: tabDuration)
 }
 
+/// Les six tailles de texte et d'icône de MyNotch.
+enum TextSize {
+    static let caption: CGFloat = 11
+    static let body: CGFloat = 13
+    static let title: CGFloat = 15
+    static let large: CGFloat = 20
+    static let display: CGFloat = 30
+    static let hero: CGFloat = 52
+}
+
+/// Arrondis emboîtés : un cadre dans un autre prend le cran du dessous.
+enum Radius {
+    static let tile: CGFloat = 22
+    static let block: CGFloat = 14
+    static let small: CGFloat = 8
+    static let tiny: CGFloat = 4
+}
+
 extension Color {
     init(rgb: UInt32) {
         self.init(
@@ -134,7 +152,7 @@ extension Defaults.Keys {
     static let notchAccent = Key<NotchAccent>("notchAccent", default: .glacier)
     /// Couleur propre à un module ; un module absent suit la couleur d'accent.
     static let moduleAccents = Key<[String: NotchAccent]>("moduleAccents", default: [:])
-    static let tabBarStyle = Key<TabBarStyle>("tabBarStyle", default: .icons)
+    static let tabBarStyle = Key<TabBarStyle>("tabBarStyle", default: .bottom)
     static let panelSize = Key<PanelSize>("panelSize", default: .regular)
     static let closedLeftSlot = Key<ClosedSlot>("closedLeftSlot", default: .artwork)
     static let closedRightSlot = Key<ClosedSlot>("closedRightSlot", default: .visualizer)
@@ -302,7 +320,7 @@ struct NotchIconButton: View {
     let label: LocalizedStringKey
     var isActive = false
     var diameter: CGFloat = 32
-    var iconSize: CGFloat = 14
+    var iconSize: CGFloat = TextSize.title
     var tint: Color = NotchTheme.text
     let action: () -> Void
 
@@ -346,7 +364,7 @@ struct NotchCapsuleButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 12.5, weight: .semibold))
+                .font(.system(size: TextSize.body, weight: .semibold))
                 .foregroundStyle(isProminent ? NotchTheme.onAccent : accent)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)

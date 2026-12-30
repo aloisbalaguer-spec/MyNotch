@@ -9,14 +9,14 @@ import AppKit
 import Defaults
 import SwiftUI
 
-/// Les pages, une par tuile de l'accueil.
+/// Les pages : une par tuile de l'accueil, et une par onglet.
 enum SettingsPage: Hashable, Identifiable {
-    case style, tabBar, closed, header, alerts, gestures, profiles, general
+    case style, tabBar, closed, header, alerts, windows, gestures, profiles, general
     case module(NotchViews)
 
     static let modules: [NotchViews] = [.music, .weather, .timer, .calendar, .bluetooth, .mac, .shelf, .apps, .notes, .clipboard]
     static let allCases: [SettingsPage] =
-        [.style] + modules.map(SettingsPage.module) + [.closed, .alerts, .tabBar, .header, .gestures, .profiles, .general]
+        [.style] + modules.map(SettingsPage.module) + [.closed, .alerts, .tabBar, .windows, .header, .gestures, .profiles, .general]
 
     /// Le chrono séparé se règle avec le minuteur.
     static func page(for module: NotchViews) -> SettingsPage { .module(module == .stopwatch ? .timer : module) }
@@ -33,6 +33,7 @@ enum SettingsPage: Hashable, Identifiable {
         case .closed: return "Closed notch"
         case .header: return "Battery and buttons"
         case .alerts: return "Alerts"
+        case .windows: return "Windows"
         case .gestures: return "Gestures"
         case .profiles: return "Profiles"
         case .general: return "General"
@@ -47,6 +48,7 @@ enum SettingsPage: Hashable, Identifiable {
         case .closed: return "rectangle.topthird.inset.filled"
         case .header: return "battery.75percent"
         case .alerts: return "bell.fill"
+        case .windows: return "rectangle.split.2x1.fill"
         case .gestures: return "hand.draw.fill"
         case .profiles: return "person.fill"
         case .general: return "gearshape.fill"

@@ -292,6 +292,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         EventAnnouncer.shared.start()
         ProfileSchedule.shared.start()
         ClipboardStore.shared.start()
+        SnapCenter.shared.start { [weak self] screen in
+            guard let self else { return nil }
+            if Defaults[.showOnAllDisplays] { return screen.displayUUID.flatMap { self.viewModels[$0] } }
+            return self.window?.screen == screen ? self.vm : nil
+        }
 
         NotificationCenter.default.addObserver(
             self,

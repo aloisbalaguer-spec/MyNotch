@@ -37,10 +37,10 @@ private struct HourRow: View {
     var body: some View {
         HStack(spacing: 10) {
             if let profile = profiles.first(where: { $0.id == hour.profileID }) {
-                Image(systemName: profile.icon).font(.system(size: 14, weight: .semibold))
+                Image(systemName: profile.icon).font(.system(size: TextSize.title, weight: .semibold))
                     .foregroundStyle(NotchProfiles.accent(of: profile))
                     .frame(width: 32, height: 32)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(NotchProfiles.accent(of: profile).opacity(0.15)))
+                    .background(RoundedRectangle(cornerRadius: Radius.small).fill(NotchProfiles.accent(of: profile).opacity(0.15)))
                     .accessibilityHidden(true)
             }
             Picker("Profile", selection: Binding(
@@ -50,10 +50,10 @@ private struct HourRow: View {
             }
             .labelsHidden().pickerStyle(.menu).fixedSize()
             Spacer()
-            Text("from").font(.system(size: 13)).foregroundStyle(NotchTheme.secondary)
+            Text("from").font(.system(size: TextSize.body)).foregroundStyle(NotchTheme.secondary)
             DatePicker("Start time", selection: time, displayedComponents: .hourAndMinute)
                 .datePickerStyle(.stepperField).labelsHidden().fixedSize()
-            NotchIconButton(icon: "trash", label: "Delete", diameter: 28, iconSize: 12, tint: NotchTheme.secondary) {
+            NotchIconButton(icon: "trash", label: "Delete", diameter: 28, iconSize: TextSize.body, tint: NotchTheme.secondary) {
                 ProfileSchedule.shared.remove(hour)
             }
             .disabled(!canRemove).opacity(canRemove ? 1 : 0.3)
@@ -103,7 +103,7 @@ struct ProfileHorizon: View {
             GeometryReader { geo in scene(minute: drag?.minute ?? now, now: now, width: geo.size.width) }
         }
         .frame(height: Self.height)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
         // Chaque heure se règle aussi, au clavier, dans les lignes au-dessous.
         .accessibilityHidden(true)
     }
@@ -115,9 +115,9 @@ struct ProfileHorizon: View {
         return ZStack(alignment: .topLeading) {
             SkyOfDay(hour: Double(minute) / 60, horizon: Self.track - 26)
             VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: profile?.name ?? "").font(.system(size: 27, weight: .bold))
+                Text(verbatim: profile?.name ?? "").font(.system(size: TextSize.display, weight: .bold))
                 if shown.count > 1, let next {
-                    Text("\(HourFormat.text(minute)), until \(HourFormat.text(next.minute))").font(.system(size: 13.5)).opacity(0.85)
+                    Text("\(HourFormat.text(minute)), until \(HourFormat.text(next.minute))").font(.system(size: TextSize.body)).opacity(0.85)
                 }
             }
             .shadow(color: .black.opacity(0.35), radius: 5)
@@ -166,10 +166,10 @@ struct ProfileHorizon: View {
         return VStack(spacing: 5) {
             Circle().fill(color(hour)).frame(width: 24, height: 24)
                 .overlay { Circle().strokeBorder(.white, lineWidth: 2.5) }
-                .overlay { Image(systemName: icon).font(.system(size: 9.5, weight: .bold)).foregroundStyle(NotchTheme.onAccent) }
+                .overlay { Image(systemName: icon).font(.system(size: TextSize.caption, weight: .bold)).foregroundStyle(NotchTheme.onAccent) }
                 .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
                 .scaleEffect(isDragged ? 1.25 : 1)
-            Text(verbatim: HourFormat.text(hour.minute)).font(.system(size: 11.5, weight: .semibold).monospacedDigit()).fixedSize()
+            Text(verbatim: HourFormat.text(hour.minute)).font(.system(size: TextSize.caption, weight: .semibold).monospacedDigit()).fixedSize()
                 .offset(x: labelShift(x(hour.minute, width), width))
         }
         .frame(width: 34, height: 48, alignment: .top)
@@ -240,7 +240,7 @@ struct SkyOfDay: View {
                     if isDay {
                         Circle().fill(Color(rgb: 0xFFF1CF)).frame(width: 32, height: 32)
                     } else {
-                        Image(systemName: "moon.fill").font(.system(size: 27)).foregroundStyle(Color(rgb: 0xF3F1FF))
+                        Image(systemName: "moon.fill").font(.system(size: TextSize.display)).foregroundStyle(Color(rgb: 0xF3F1FF))
                     }
                 }
                 .position(place)

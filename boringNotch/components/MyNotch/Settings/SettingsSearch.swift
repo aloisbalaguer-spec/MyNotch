@@ -49,6 +49,9 @@ struct SettingsEntry: Identifiable {
             ["Upcoming event": "calendrier rendez-vous", "How long before": "minutes", "Timer finished": "", "Bluetooth device connected": "écouteurs airpods", "Charger plugged or unplugged": "charge secteur", "Low battery": "", "Rain within the hour": "météo", "Volume and brightness": "son luminosité hud"],
             ["Percentage, closed notch": "", "Show in the open notch": "", "Use the accent color": "", "With the Option key": "alt"])
         + list(
+            .windows,
+            ["Arrange windows": "fenêtre zone moitié quart écran snap", "Space between windows": "écart marge", "Suggest the next window": "fenêtre"], [:])
+        + list(
             .gestures,
             ["Open on hover": "ouvrir survol souris", "Hover delay": "délai", "Two fingers in the notch": "trackpad glisser", "Swipe down to open": "trackpad"],
             ["Swipe up to close": "", "Sensitivity": "", "Haptic feedback": "vibration", "Two fingers in settings": "", "Scroll smoothness": "douceur défilement", "Fade at top and bottom": "", "Progressive appearance": "animation", "Shrinking preview": "animation"])
@@ -91,9 +94,9 @@ struct SearchButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 7) {
-                Image(systemName: "magnifyingglass").font(.system(size: 11.5, weight: .semibold))
-                Text("Search").font(.system(size: 13))
-                Text(verbatim: "⌘F").font(.system(size: 12)).opacity(0.6)
+                Image(systemName: "magnifyingglass").font(.system(size: TextSize.caption, weight: .semibold))
+                Text("Search").font(.system(size: TextSize.body))
+                Text(verbatim: "⌘F").font(.system(size: TextSize.body)).opacity(0.6)
             }
             .foregroundStyle(NotchTheme.secondary)
             .padding(.horizontal, 13).frame(height: 29)
@@ -133,7 +136,7 @@ struct SettingsSearch: View {
                         .onKeyPress(.downArrow) { move(1, results.count) }
                         .onKeyPress(.upArrow) { move(-1, results.count) }
                 }
-                .font(.system(size: 18))
+                .font(.system(size: TextSize.large))
                 .padding(.horizontal, 18).frame(height: 56)
                 SettingsStyle.line.frame(height: 1)
                 if results.isEmpty {
@@ -143,8 +146,8 @@ struct SettingsSearch: View {
                 }
             }
             .background(SettingsStyle.card)
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.14)) }
+            .clipShape(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).strokeBorder(.white.opacity(0.14)) }
             .shadow(color: .black.opacity(0.5), radius: 40, y: 18)
             .frame(width: 600)
             .padding(.top, 84)
@@ -175,13 +178,13 @@ struct SettingsSearch: View {
             HStack(spacing: 13) {
                 PageBadge(icon: entry.page.icon)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(entry.title).font(.system(size: 14, weight: .medium))
-                    Text(entry.page.label).font(.system(size: 12)).foregroundStyle(NotchTheme.secondary)
+                    Text(entry.title).font(.system(size: TextSize.title, weight: .medium))
+                    Text(entry.page.label).font(.system(size: TextSize.body)).foregroundStyle(NotchTheme.secondary)
                 }
                 Spacer()
             }
             .padding(.horizontal, 10).frame(height: 52)
-            .background(RoundedRectangle(cornerRadius: 14).fill(.white.opacity(isSelected ? 0.09 : 0)))
+            .background(RoundedRectangle(cornerRadius: Radius.block).fill(.white.opacity(isSelected ? 0.09 : 0)))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
