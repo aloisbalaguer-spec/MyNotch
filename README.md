@@ -32,7 +32,11 @@ Elles se téléchargent seules et s’installent quand tu quittes MyNotch.
 
 ## Tes données
 
-Elles restent sur ton Mac. Si tu choisis une ville, une position arrondie à 1 km est envoyée à Open-Meteo pour la météo.
+Elles restent sur ton Mac. Trois services en ligne sont utilisés :
+
+- **Open-Meteo**, pour la météo : le nom de la ville cherchée ou ta position, arrondie à 1 km.
+- **LRCLIB**, pour les paroles : le titre et l’artiste du morceau. Les paroles se coupent dans les réglages.
+- **GitHub**, pour chercher les mises à jour.
 
 ## Compiler
 
@@ -40,6 +44,6 @@ Ouvre `boringNotch.xcodeproj` dans Xcode, puis lance le schéma `boringNotch`. L
 
 ## Origine et licence
 
-MyNotch est une version modifiée de [Boring Notch](https://github.com/TheBoredTeam/boring.notch), créé par TheBoredTeam et ses contributeurs. Les modifications datent de décembre 2026 : encoche à onglets, réglages, profils, minuteur, météo, Bluetooth et première ouverture. Ce projet n’est pas affilié à l’équipe d’origine.
+MyNotch est une version modifiée de [Boring Notch](https://github.com/TheBoredTeam/boring.notch), créé par TheBoredTeam et ses contributeurs. Les modifications datent de décembre 2026 : encoche à onglets, réglages, profils, minuteur, météo, Bluetooth, notes, presse-papiers, état du Mac, zones de fenêtres et première ouverture. Ce projet n’est pas affilié à l’équipe d’origine.
 
 Le code est distribué sous licence [GPL-3.0](LICENSE), comme l’original. Les bibliothèques utilisées et leurs licences sont dans [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES). Données météo : [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).
