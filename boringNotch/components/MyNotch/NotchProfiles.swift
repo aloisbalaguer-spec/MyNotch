@@ -16,11 +16,6 @@ struct NotchProfile: Codable, Identifiable, Equatable, Defaults.Serializable {
     var icon: String
     /// Liste de propriétés : nom du réglage -> valeur. Un réglage absent a sa valeur d'origine.
     var settings: Data
-
-    static let icons = [
-        "house.fill", "book.fill", "moon.fill", "briefcase.fill", "gamecontroller.fill",
-        "dumbbell.fill", "headphones", "sun.max.fill",
-    ]
 }
 
 extension Defaults.Keys {

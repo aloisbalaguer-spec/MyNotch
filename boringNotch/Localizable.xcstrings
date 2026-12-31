@@ -3602,6 +3602,26 @@
         }
       }
     },
+    "Bed" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lit"
+          }
+        }
+      }
+    },
+    "Book" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Livre"
+          }
+        }
+      }
+    },
     "Boost your productivity with Clipboard Manager" : {
       "localizations" : {
         "ar" : {
@@ -3698,6 +3718,16 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "使用剪贴板管理器提升你的效率"
+          }
+        }
+      }
+    },
+    "Briefcase" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mallette"
           }
         }
       }
@@ -4298,6 +4328,16 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "取消"
+          }
+        }
+      }
+    },
+    "Car" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voiture"
           }
         }
       }
@@ -5103,6 +5143,16 @@
         }
       }
     },
+    "Cinema" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cinéma"
+          }
+        }
+      }
+    },
     "Circle" : {
       "localizations" : {
         "ar" : {
@@ -5603,6 +5653,16 @@
         }
       }
     },
+    "Coffee" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Café"
+          }
+        }
+      }
+    },
     "Color Presets" : {
       "localizations" : {
         "ar" : {
@@ -5999,6 +6059,16 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "继续"
+          }
+        }
+      }
+    },
+    "Controller" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manette"
           }
         }
       }
@@ -7903,6 +7973,16 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "拖放文件到这里"
+          }
+        }
+      }
+    },
+    "Dumbbell" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haltère"
           }
         }
       }
@@ -10409,6 +10489,36 @@
         }
       }
     },
+    "Group" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Groupe"
+          }
+        }
+      }
+    },
+    "Headphones" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Casque"
+          }
+        }
+      }
+    },
+    "Heart" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cœur"
+          }
+        }
+      }
+    },
     "Hide all-day events" : {
       "localizations" : {
         "ar" : {
@@ -11205,6 +11315,16 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "高"
+          }
+        }
+      }
+    },
+    "House" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maison"
           }
         }
       }
@@ -12006,6 +12126,16 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Layout Preview"
+          }
+        }
+      }
+    },
+    "Leaf" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feuille"
           }
         }
       }
@@ -13010,6 +13140,16 @@
         }
       }
     },
+    "Meal" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repas"
+          }
+        }
+      }
+    },
     "Media" : {
       "localizations" : {
         "ar" : {
@@ -13906,6 +14046,16 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "镜子大小"
+          }
+        }
+      }
+    },
+    "Moon" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lune"
           }
         }
       }
@@ -26106,12 +26256,32 @@
         }
       }
     },
+    "Photo camera" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appareil photo"
+          }
+        }
+      }
+    },
     "Ping" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ping"
+          }
+        }
+      }
+    },
+    "Plane" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avion"
           }
         }
       }
@@ -26206,6 +26376,16 @@
         }
       }
     },
+    "Runner" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Course à pied"
+          }
+        }
+      }
+    },
     "Search unavailable" : {
       "localizations" : {
         "fr" : {
@@ -26282,6 +26462,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chrono"
+          }
+        }
+      }
+    },
+    "Studies" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Études"
           }
         }
       }
@@ -26632,6 +26822,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "MyNotch affiche et contrôle le morceau en cours."
+          }
+        }
+      }
+    },
+    "Sun" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soleil"
           }
         }
       }
@@ -28202,6 +28402,16 @@
         }
       }
     },
+    "Shopping" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Courses"
+          }
+        }
+      }
+    },
     "What to show" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -28509,6 +28719,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Autorisation Accessibilité"
+          }
+        }
+      }
+    },
+    "Palette" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palette"
           }
         }
       }

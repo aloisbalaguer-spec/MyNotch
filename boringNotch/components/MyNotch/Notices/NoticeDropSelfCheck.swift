@@ -95,7 +95,7 @@ extension NotchSelfCheck {
     }
 
     /// Un vrai clic dans la fenêtre ; x depuis le centre, y depuis le haut.
-    private static func click(_ window: NSWindow, at point: CGPoint) async {
+    static func click(_ window: NSWindow, at point: CGPoint) async {
         let place = CGPoint(x: window.frame.width / 2 + point.x, y: window.frame.height - point.y)
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
             let event = NSEvent.mouseEvent(

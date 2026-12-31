@@ -10,6 +10,21 @@ import AppKit
 import Defaults
 import SwiftUI
 
+@MainActor @Observable
+private final class PickedIcon {
+    var icon = "book.fill"
+}
+
+private struct PickedIconView: View {
+    let picked: PickedIcon
+
+    var body: some View {
+        ProfileIconPicker(icon: picked.icon) { picked.icon = $0 }
+            .tint(NotchAccent.glacier.color).environment(\.notchAccent, NotchAccent.glacier.color)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
 extension NotchSelfCheck {
     private static let checkSize = CGSize(width: 900, height: 720)
 
@@ -68,6 +83,38 @@ extension NotchSelfCheck {
         }
         window.orderOut(nil)
         window.contentView = nil
+    }
+
+    /// La bulle s'ouvre au clic, montre toutes les icônes, et un clic en choisit une. Sans toucher aux vrais profils.
+    static func checkProfileIcons() async {
+        for icon in ProfileIcon.all {
+            expect(NSImage(systemSymbolName: icon.id, accessibilityDescription: nil) != nil, "icône connue : \(icon.id)")
+        }
+        expect(Set(ProfileIcon.all.map(\.id)).count == 24, "24 icônes différentes")
+        for scale in [1, SettingsScale.maximum] {
+            let picked = PickedIcon()
+            let window = NSWindow(
+                contentRect: CGRect(x: 200, y: 300, width: 500, height: 300), styleMask: .titled, backing: .buffered, defer: false)
+            window.appearance = NSAppearance(named: .darkAqua)
+            window.contentView = NSHostingView(rootView: PickedIconView(picked: picked).environment(\.settingsScale, scale))
+            window.orderFrontRegardless()
+            await pause(0.6)
+            let others = Set(NSApp.windows.map(\.windowNumber))
+            await click(window, at: CGPoint(x: 0, y: window.frame.height - 150))
+            guard let bubble = NSApp.windows.first(where: { !others.contains($0.windowNumber) && $0.isVisible }) else {
+                expect(false, "bulle ouverte (\(scale))")
+                window.orderOut(nil)
+                continue
+            }
+            photo([bubble], "icones-\(scale)")
+            // L'avion : deuxième rangée, deuxième colonne. Compté depuis le bas : la flèche est en haut.
+            let step = (ProfileIconGrid.cell + ProfileIconGrid.gap) * scale
+            let bottom = ProfileIconGrid.inset * scale + step + ProfileIconGrid.cell * scale / 2
+            await click(bubble, at: CGPoint(x: -2.5 * step, y: bubble.frame.height - bottom))
+            expect(picked.icon == "airplane", "icône choisie d'un clic (\(scale)) : \(picked.icon)")
+            expect(!bubble.isVisible, "bulle refermée après le choix (\(scale))")
+            window.orderOut(nil)
+        }
     }
 
     /// Écart moyen entre deux photos, de 0 (identiques) à 1.

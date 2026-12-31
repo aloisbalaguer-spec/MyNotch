@@ -311,19 +311,7 @@ private struct ProfileRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Menu {
-                ForEach(NotchProfile.icons, id: \.self) { icon in
-                    Button { NotchProfiles.update(profile.id, icon: icon) } label: { Image(systemName: icon) }
-                }
-            } label: {
-                Image(systemName: profile.icon)
-                    .scaledFont(TextSize.title, weight: .semibold)
-                    .foregroundStyle(.tint)
-                    .scaledFrame(width: 32, height: 32)
-                    .background(RoundedRectangle(cornerRadius: Radius.small).fill(.tint.opacity(0.15)))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Icon"))
+            ProfileIconPicker(icon: profile.icon) { NotchProfiles.update(profile.id, icon: $0) }
             TextField("Name", text: $name)
                 .textFieldStyle(.plain)
                 .scaledFont(TextSize.title, weight: .medium)
