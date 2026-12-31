@@ -71,6 +71,15 @@ enum MusicPlayerImageSizes {
     return nil
 }
 
+/// Hauteur de la barre des menus. Depuis macOS 26, un écran secondaire peut annoncer 0 alors que la barre
+/// est visible, comme une barre masquée automatiquement : l'encoche fermée ne serait plus qu'un trait.
+func menuBarHeight(reported: CGFloat) -> CGFloat {
+    let smallestMenuBar: CGFloat = 20
+    guard reported < smallestMenuBar else { return reported }
+    if #available(macOS 26, *) { return 30 }
+    return 24
+}
+
 @MainActor func getClosedNotchSize(screenUUID: String? = nil) -> CGSize {
     // Default notch size, to avoid using optionals
     var notchHeight: CGFloat = Defaults[.nonNotchHeight]
@@ -98,13 +107,13 @@ enum MusicPlayerImageSizes {
             if Defaults[.notchHeightMode] == .matchRealNotchSize {
                 notchHeight = screen.safeAreaInsets.top
             } else if Defaults[.notchHeightMode] == .matchMenuBar {
-                notchHeight = screen.frame.maxY - screen.visibleFrame.maxY
+                notchHeight = menuBarHeight(reported: screen.frame.maxY - screen.visibleFrame.maxY)
             }
         } else {
             // This is a display WITHOUT a notch - use non-notch height settings
             notchHeight = Defaults[.nonNotchHeight]
             if Defaults[.nonNotchHeightMode] == .matchMenuBar {
-                notchHeight = screen.frame.maxY - screen.visibleFrame.maxY
+                notchHeight = menuBarHeight(reported: screen.frame.maxY - screen.visibleFrame.maxY)
             }
         }
     }

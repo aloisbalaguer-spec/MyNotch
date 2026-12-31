@@ -72,6 +72,7 @@ enum NotchSelfCheck {
                 enabled: modules, current: .shelf, isPlaying: playing, isTiming: timing, prefersShelf: shelf,
                 remembersLast: last)
         }
+        expect([0, 24, 30, 37].map(menuBarHeight) == [30, 24, 30, 37], "barre annoncée à 0 -> hauteur normale")
         expect(opened(playing: true) == .music, "musique en lecture -> Musique")
         expect(opened(timing: true) == .timer, "minuteur en marche -> Temps")
         expect(opened(playing: true, timing: true) == .music, "musique avant le minuteur")
