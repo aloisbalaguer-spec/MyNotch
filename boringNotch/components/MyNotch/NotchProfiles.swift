@@ -36,6 +36,7 @@ enum NotchProfiles {
         Defaults.Keys.moduleOrder.name, Defaults.Keys.showMusic.name, Defaults.Keys.showCalendar.name,
         Defaults.Keys.boringShelf.name, Defaults.Keys.notchAccent.name, Defaults.Keys.moduleAccents.name,
         Defaults.Keys.tabBarStyle.name, Defaults.Keys.glassClarity.name, Defaults.Keys.glassTint.name,
+        Defaults.Keys.openNotchGlass.name, Defaults.Keys.openNotchClarity.name,
         Defaults.Keys.tabIconColor.name, Defaults.Keys.panelSize.name, Defaults.Keys.showAlbumName.name, Defaults.Keys.showTrackTime.name, Defaults.Keys.enableLyrics.name,
         Defaults.Keys.musicControlSlots.name, Defaults.Keys.showEventHours.name, Defaults.Keys.showEventPlace.name,
         Defaults.Keys.showReminders.name, Defaults.Keys.calendarSelectionState.name,

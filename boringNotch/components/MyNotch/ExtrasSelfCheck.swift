@@ -80,6 +80,58 @@ extension NotchSelfCheck {
         back.orderOut(nil)
     }
 
+    /// L'encoche ouverte : noire en haut, et le fond d'écran visible en bas seulement si le verre est activé.
+    static func checkOpenGlass() async {
+        expect(GlassMelt.amount(at: 0.5) == 0 && GlassMelt.amount(at: 1) == 1, "noir jusqu'à mi-hauteur, verre en bas")
+        let frame = CGRect(origin: CGPoint(x: -4000, y: -4000), size: windowSize)
+        let back = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+        back.contentView = NSHostingView(rootView: CheckWallpaper())
+        let window = BoringNotchSkyLightWindow(
+            contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.backgroundColor = .clear
+        let vm = BoringViewModel(screenUUID: NSScreen.main?.displayUUID)
+        vm.hideOnClosed = false
+        window.contentView = NSHostingView(rootView: ContentView().environmentObject(vm))
+        back.hasShadow = false
+        window.hasShadow = false
+        back.orderFrontRegardless()
+        window.orderFrontRegardless()
+        await pause(1)
+        let isGlass = OpenNotchGlass.isSupported && Defaults[.openNotchGlass]
+        vm.open(on: .music)
+        for step in 1...4 {
+            await pause(0.05)
+            photo([back, window], "verre-ouverture\(step)")
+        }
+        for module in NotchViews.enabled {
+            vm.open(on: module)
+            for _ in 0..<8 { sampleMusic(); sampleEvents(); await pause(0.2) }
+            photo([back, window], "verre-\(module)")
+            guard let image = snapshot([back, window]) else { expect(false, "photo \(module)"); continue }
+            let bitmap = NSBitmapImageRep(cgImage: image)
+            let scale = CGFloat(bitmap.pixelsWide) / frame.width
+            func brightness(at y: CGFloat) -> CGFloat {
+                // Contre le bord gauche : aucun panneau n'y dessine rien.
+                let x = (frame.width - vm.notchSize.width) / 2 + cornerRadiusInsets.opened.top + 5
+                return bitmap.colorAt(x: Int(x * scale), y: Int(y * scale))?.usingColorSpace(.sRGB)?.brightnessComponent ?? -1
+            }
+            let hasDecor = module == .music || module == .weather
+            if isGlass || !hasDecor { expect(brightness(at: vm.notchSize.height * 0.3) < 0.03, "\(module) : noir en haut") }
+            let bottom = brightness(at: vm.notchSize.height * 0.86)
+            if isGlass { expect(bottom > 0.12, "\(module) : verre en bas (\(bottom))") }
+            else if !hasDecor { expect(bottom < 0.03, "\(module) : noir en bas (\(bottom))") }
+        }
+        vm.close()
+        for step in 1...4 {
+            await pause(0.04)
+            photo([back, window], "verre-fermeture\(step)")
+        }
+        await pause(0.8)
+        photo([back, window], "verre-ferme")
+        window.orderOut(nil)
+        back.orderOut(nil)
+    }
+
     /// Un presse-papiers privé : celui de l'utilisateur n'est ni lu ni modifié.
     private static func checkClipboard() async {
         let board = NSPasteboard.withUniqueName()

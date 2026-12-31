@@ -32,7 +32,7 @@ struct SettingsEntry: Identifiable {
     }
 
     static let all: [SettingsEntry] =
-        list(.style, ["Panel size": "taille grand petit", "Accent color": "couleur thème"], ["Large rounded corners": "arrondi", "Shadow": "ombre"])
+        list(.style, ["Panel size": "taille grand petit", "Glass notch": "transparent dégradé liquide noir", "Glass transparency": "dépoli flou", "Accent color": "couleur thème"], ["Large rounded corners": "arrondi", "Shadow": "ombre"])
         + list(
             .tabBar,
             ["Tab bar": "position icônes bas", "Transparency": "verre", "Black": "verre noir", "Tabs shown": "onglets ordre afficher masquer"],

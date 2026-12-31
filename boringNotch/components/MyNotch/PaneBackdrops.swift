@@ -3,7 +3,7 @@
 //  MyNotch
 //
 //  Le fond de certains onglets : la pochette derrière la musique, le ciel derrière la météo.
-//  Il suit le glissement entre les pages et se fond en noir vers l'encoche physique.
+//  Il suit le glissement entre les pages et se fond en noir vers l'encoche physique, ou teinte le verre.
 //
 
 import SwiftUI
@@ -11,18 +11,24 @@ import SwiftUI
 struct PaneBackdrops: View {
     let modules: [NotchViews]
     let progress: PagerProgress
+    private var glass = OpenNotchGlass()
 
     var body: some View {
+        Group {
+            if glass.isOn { decors.mask { GlassMelt.decor } } else { decors.overlay { Self.fade } }
+        }
+        .overlay { layer(.mac) { MacBackdrop(isActive: $0) } }
+        .overlay { AppWave() }
+        .allowsHitTesting(false)
+    }
+
+    private var decors: some View {
         ZStack {
             // Donne sa taille au fond même quand aucune page n'a de décor.
             Color.clear
             layer(.music) { _ in MusicBackdrop() }
             layer(.weather) { WeatherBackdrop(isActive: $0) }
         }
-        .overlay { Self.fade }
-        .overlay { layer(.mac) { MacBackdrop(isActive: $0) } }
-        .overlay { AppWave() }
-        .allowsHitTesting(false)
     }
 
     /// Du noir pur, sous l'encoche, à la couleur tout en bas. La courbe est plate aux deux bouts :

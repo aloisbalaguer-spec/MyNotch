@@ -64,6 +64,30 @@ extension NotchSelfCheck {
     /// Une image toutes les 16,7 ms à 60 Hz ; au-delà, l'œil voit une saccade.
     private static let frameBudget = 1000.0 / 60
 
+    /// L'encoche elle-même : ouverture, changement d'onglet et fermeture, à lancer seul (`--part opening`).
+    static func checkOpening() async {
+        let vm = BoringViewModel(screenUUID: NSScreen.main?.displayUUID)
+        vm.hideOnClosed = false
+        let window = BoringNotchSkyLightWindow(
+            contentRect: CGRect(origin: CGPoint(x: -4000, y: -4000), size: windowSize),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.backgroundColor = .clear
+        window.contentView = NSHostingView(rootView: ContentView().environmentObject(vm))
+        window.orderFrontRegardless()
+        await pause(2)
+        for turn in 1...4 {
+            await measure("ouvrir l'encoche \(turn)") { vm.open(on: .music); await pause(0.8) }
+            for module in [NotchViews.weather, .calendar] {
+                await measure("vers \(module) \(turn)") {
+                    BoringViewCoordinator.shared.currentView = module
+                    await pause(0.8)
+                }
+            }
+            await measure("fermer l'encoche \(turn)") { vm.close(); await pause(0.8) }
+        }
+        window.orderOut(nil)
+    }
+
     static func checkFluidity() async {
         let motion = SettingsMotion()
         let window = NSWindow(

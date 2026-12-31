@@ -28678,6 +28678,61 @@
           }
         }
       }
+    },
+    "Glass notch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encoche en verre"
+          }
+        }
+      }
+    },
+    "The open notch melts into glass" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’encoche ouverte se fond dans le verre"
+          }
+        }
+      }
+    },
+    "Needs macOS 26" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demande macOS 26"
+          }
+        }
+      }
+    },
+    "Glass transparency" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transparence du verre"
+          }
+        }
+      }
+    },
+    "At 0 %, the glass blurs what is behind" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À 0 %, le verre floute ce qui est derrière"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

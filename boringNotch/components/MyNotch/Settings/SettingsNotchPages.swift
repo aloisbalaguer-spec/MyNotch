@@ -14,10 +14,20 @@ import SwiftUI
 struct StylePage: View {
     @Default(.panelSize) private var panelSize
     @Default(.notchAccent) private var notchAccent
+    @Default(.openNotchGlass) private var openNotchGlass
+    @Default(.openNotchClarity) private var openNotchClarity
 
     var body: some View {
         SettingsCard {
             SettingsRow("Panel size", selection: $panelSize, label: \.label)
+            SettingsToggle(
+                "Glass notch", detail: OpenNotchGlass.isSupported ? "The open notch melts into glass" : "Needs macOS 26",
+                key: .openNotchGlass
+            )
+            .disabled(!OpenNotchGlass.isSupported)
+            PercentSlider(title: "Glass transparency", detail: "At 0 %, the glass blurs what is behind", value: $openNotchClarity)
+                .disabled(!openNotchGlass || !OpenNotchGlass.isSupported)
+                .opacity(openNotchGlass && OpenNotchGlass.isSupported ? 1 : 0.45)
             SettingsRow(title: "Accent color", detail: "Each module can have its own") {
                 AccentDots(selection: notchAccent) { if let accent = $0 { notchAccent = accent } }
             }
@@ -26,6 +36,19 @@ struct StylePage: View {
             SettingsToggle("Large rounded corners", key: .cornerRadiusScaling)
             SettingsToggle("Shadow", key: .enableShadow)
         }
+    }
+}
+
+/// Un réglage de 0 à 100 %.
+private struct PercentSlider: View {
+    let title: LocalizedStringKey
+    let detail: LocalizedStringKey
+    @Binding var value: Double
+
+    var body: some View {
+        SettingsSlider(
+            title: title, detail: detail, value: Binding(get: { CGFloat(value) }, set: { value = Double($0) }),
+            range: 0...1, step: 0.05, valueText: "\(Int((value * 100).rounded())) %")
     }
 }
 
@@ -58,8 +81,9 @@ struct TabBarPage: View {
     var body: some View {
         SettingsCard {
             SettingsRow("Tab bar", selection: $tabBarStyle, label: \.label)
-            percent("Transparency", detail: "Of the bar and of announcements under the notch", $glassClarity)
-            percent("Black", detail: "Darkens the glass", $glassTint)
+            PercentSlider(
+                title: "Transparency", detail: "Of the bar and of announcements under the notch", value: $glassClarity)
+            PercentSlider(title: "Black", detail: "Darkens the glass", value: $glassTint)
         }
         SettingsCard {
             SettingsTitle("Tabs shown")
@@ -74,15 +98,6 @@ struct TabBarPage: View {
                 title: "Reopen on the last tab", detail: "Otherwise: music if it is playing, then a running timer, then calendar",
                 isOn: $coordinator.openLastTabByDefault)
         }
-    }
-
-    private func percent(
-        _ title: LocalizedStringKey, detail: LocalizedStringKey, _ value: Binding<Double>
-    ) -> some View {
-        SettingsSlider(
-            title: title, detail: detail,
-            value: Binding(get: { CGFloat(value.wrappedValue) }, set: { value.wrappedValue = Double($0) }),
-            range: 0...1, step: 0.05, valueText: "\(Int((value.wrappedValue * 100).rounded())) %")
     }
 }
 

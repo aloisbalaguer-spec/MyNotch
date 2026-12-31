@@ -32,11 +32,13 @@ enum NotchSelfCheck {
             if runs("notch") { await checkNotch() }
             if runs("welcome") { await checkWelcome() }
             if runs("fluidity") { await checkFluidity() }
+            if runs("opening") { await checkOpening() }
             if runs("settings") { await checkSettings() }
             if runs("sizes") { await photographSizes() }
             if runs("preview") { await checkPreviewAlignment() }
             if runs("search") { await checkSettingsSearch() }
             if runs("photos") { await photographSettings() }
+            if runs("glass") { await checkOpenGlass() }
             if runs("extras") { await checkExtras() }
             if runs("snap") { await checkSnap() }
             // Avec des réglages passés en argument, ils masqueraient ceux des profils.
@@ -51,7 +53,7 @@ enum NotchSelfCheck {
         }
     }
 
-    /// `--part notch|welcome|fluidity|settings|preview|search|photos|extras|snap|services` : une seule partie, pour les lancer en même temps.
+    /// `--part notch|welcome|fluidity|settings|preview|search|photos|glass|extras|snap|services` : une seule partie, pour les lancer en même temps.
     private static func runs(_ part: String) -> Bool {
         let arguments = CommandLine.arguments
         guard let index = arguments.firstIndex(of: "--part"), index + 1 < arguments.count else { return true }
@@ -390,7 +392,7 @@ enum NotchSelfCheck {
 }
 
 /// Un fond d'écran coloré : sans lui, on ne verrait pas ce que le verre laisse passer.
-private struct CheckWallpaper: View {
+struct CheckWallpaper: View {
     var body: some View {
         ZStack {
             LinearGradient(colors: [.orange, .pink, .indigo, .teal], startPoint: .topLeading, endPoint: .bottomTrailing)

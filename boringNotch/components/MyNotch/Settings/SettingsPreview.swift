@@ -44,14 +44,15 @@ struct OpenNotchPreview: View {
 
     var body: some View {
         let radii = cornerRadiusScaling ? cornerRadiusInsets.opened : cornerRadiusInsets.closed
+        let shape = NotchShape(topCornerRadius: radii.top, bottomCornerRadius: radii.bottom)
         VStack(spacing: GlassTabBar.gap) {
             OpenNotchView()
                 .environmentObject(vm)
                 .environment(\.isNotchPreview, true)
                 .frame(width: max(0, size.width - 2 * cornerRadiusInsets.opened.top), height: size.height, alignment: .top)
                 .frame(width: size.width)
-                .background(.black)
-                .clipShape(NotchShape(topCornerRadius: radii.top, bottomCornerRadius: radii.bottom))
+                .background { OpenNotchBackground(shape: shape, isOpen: true) }
+                .clipShape(shape)
                 .allowsHitTesting(false)
             if tabBarStyle == .bottom, !modules.isEmpty {
                 GlassTabBar(

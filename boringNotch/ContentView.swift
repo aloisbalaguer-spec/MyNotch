@@ -109,7 +109,11 @@ struct ContentView: View {
                         : cornerRadiusInsets.closed.bottom
                     )
                     .frame(width: vm.notchState == .open ? vm.notchSize.width : nil)
-                    .background(.black)
+                    .background {
+                        OpenNotchBackground(
+                            shape: currentNotchShape,
+                            isOpen: vm.notchState == .open && !vm.isShowingWelcome && !snap.isShowing(vm))
+                    }
                     .clipShape(currentNotchShape)
                     .overlay(alignment: .top) {
                         Rectangle()
