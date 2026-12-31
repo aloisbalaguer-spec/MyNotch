@@ -35,6 +35,7 @@ enum NotchSelfCheck {
             if runs("opening") { await checkOpening() }
             if runs("settings") { await checkSettings() }
             if runs("sizes") { await photographSizes() }
+            if runs("resize") { await checkResize() }
             if runs("preview") { await checkPreviewAlignment() }
             if runs("search") { await checkSettingsSearch() }
             if runs("photos") { await photographSettings() }

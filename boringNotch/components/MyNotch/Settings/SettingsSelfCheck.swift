@@ -39,6 +39,54 @@ extension NotchSelfCheck {
         ("geant", CGSize(width: 1920, height: 1080)),
     ]
 
+    /// Agrandie puis remise à sa taille, la fenêtre retrouve exactement son affichage.
+    static func checkResize() async {
+        let motion = SettingsMotion()
+        let (window, host) = await openSettings(motion, at: CGPoint(x: -6000, y: -4000))
+        // Posé dans une vue simple, comme dans la vraie fenêtre.
+        (host as? NSHostingView<SettingsView>)?.sizingOptions = []
+        host.autoresizingMask = [.width, .height]
+        let content = NSView(frame: CGRect(origin: .zero, size: checkSize))
+        window.contentView = content
+        host.frame = content.bounds
+        content.addSubview(host)
+        let origin = window.frame.origin
+        for page in [nil, SettingsPage.profiles] {
+            let name = page?.id ?? "accueil"
+            if let page { motion.open(page) }
+            await pause(0.8)
+            let before = snapshot([window])
+            photo([window], "taille-\(name)-1")
+            window.setFrame(CGRect(origin: origin, size: CGSize(width: 1470, height: 900)), display: true)
+            await pause(0.8)
+            photo([window], "taille-\(name)-2")
+            window.setFrame(CGRect(origin: origin, size: checkSize), display: true)
+            await pause(0.8)
+            photo([window], "taille-\(name)-3")
+            let gap = difference(before, snapshot([window]))
+            expect(gap < 0.01, "réglages remis à leur taille : \(name) (\(gap))")
+        }
+        window.orderOut(nil)
+        window.contentView = nil
+    }
+
+    /// Écart moyen entre deux photos, de 0 (identiques) à 1.
+    private static func difference(_ first: CGImage?, _ second: CGImage?) -> Double {
+        func grays(_ image: CGImage?) -> [UInt8] {
+            let side = 200
+            var pixels = [UInt8](repeating: 0, count: side * side)
+            guard let image, let context = CGContext(
+                data: &pixels, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side,
+                space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+            else { return [] }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+            return pixels
+        }
+        let (a, b) = (grays(first), grays(second))
+        guard !a.isEmpty, a.count == b.count else { return 1 }
+        return zip(a, b).reduce(0) { $0 + abs(Double($1.0) - Double($1.1)) } / Double(a.count) / 255
+    }
+
     /// Les mêmes pages à toutes les tailles de fenêtre.
     static func photographSizes() async {
         for (name, size) in checkSizes {

@@ -46,7 +46,8 @@ struct SettingsView: View {
                 SettingsSearch(motion: motion) { open($0, row: $1) }.transition(.opacity)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        // Minimum à zéro : sinon le contenu, dessiné à la taille mesurée, empêche la mesure de rétrécir.
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
         .animation(.easeOut(duration: 0.18), value: motion.isSearching)
         .background(SettingsStyle.background)
