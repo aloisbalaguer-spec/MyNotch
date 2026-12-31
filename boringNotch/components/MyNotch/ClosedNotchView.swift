@@ -25,8 +25,8 @@ struct ClosedNotchLayout {
     let height: CGFloat
 
     static let spacing: CGFloat = 8
-    /// Assez pour « 100 % » et la batterie.
-    static let batteryWidth: CGFloat = 80
+    /// Assez pour la batterie en charge, plus large.
+    static let batteryWidth: CGFloat = 44
     static let batteryHeight: CGFloat = 14
 
     func isVisible(_ slot: ClosedSlot) -> Bool {

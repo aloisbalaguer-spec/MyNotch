@@ -73,7 +73,7 @@ extension NotchSelfCheck {
     private static func checkBattery() async {
         let widest = NSHostingView(rootView: BatteryGlyph(
             level: 100, isCharging: true, isLowPower: false, height: ClosedNotchLayout.batteryHeight)).fittingSize.width
-        expect(widest <= ClosedNotchLayout.batteryWidth, "« 100 % » tient dans l'encoche fermée (\(widest))")
+        expect(widest <= ClosedNotchLayout.batteryWidth, "la batterie en charge tient dans l'encoche fermée (\(widest))")
         let window = NSWindow(contentRect: CGRect(x: -4000, y: -4000, width: 220, height: 300), styleMask: .borderless, backing: .buffered, defer: false)
         window.contentView = NSHostingView(rootView: VStack(alignment: .trailing, spacing: 14) {
             ForEach([9, 38, 52, 100], id: \.self) { level in

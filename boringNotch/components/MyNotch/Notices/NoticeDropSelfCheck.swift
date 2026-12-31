@@ -47,6 +47,13 @@ extension NotchSelfCheck {
             photo([back, window], "goutte-\(name)")
         }
 
+        // Au démarrage, une vraie annonce (morceau en cours) peut déjà être là.
+        photo([back, window], "goutte-depart")
+        while notices.current != nil { notices.dismiss() }
+        BoringViewCoordinator.shared.sneakPeek.show = false
+        await pause(0.8)
+        photo([back, window], "goutte-reference")
+        let bare = brightness(-60, height + NoticeDrop.gap + 24)
         await show("ecouteurs", .line(icon: "airpodspro", tint: nil, title: "AirPods Pro", detail: .battery(80, isCharging: false)))
         await show("pluie", .line(icon: "cloud.rain.fill", tint: nil, title: "Pluie", detail: .text("dans 12 min")))
         if let event = CalendarManager.shared.events.dropFirst().first { await show("rendezvous", .event(event)) }
@@ -83,7 +90,8 @@ extension NotchSelfCheck {
         BoringViewCoordinator.shared.sneakPeek.show = false
         await pause(0.8)
         photo([back, window], "goutte-partie")
-        if isGlass { expect(brightness(-60, height + NoticeDrop.gap + 24) > 0.5, "goutte : disparaît sans trace") }
+        let left = brightness(-60, height + NoticeDrop.gap + 24)
+        expect(abs(left - bare) < 0.02, "goutte : disparaît sans trace (\(bare) puis \(left))")
     }
 
     /// Un vrai clic dans la fenêtre ; x depuis le centre, y depuis le haut.
