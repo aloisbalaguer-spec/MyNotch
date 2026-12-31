@@ -44,6 +44,9 @@ struct ContentView: View {
     @Default(.closedNotchAdapts) private var closedNotchAdapts
     @Default(.closedRightSlot) private var closedRightSlot
 
+    /// En verre, une annonce se détache sous l'encoche fermée ; sinon l'encoche s'agrandit, en noir.
+    private var glass = OpenNotchGlass()
+
     private let animationSpring = NotchTheme.openAnimation
 
     private var closedLayout: ClosedNotchLayout {
@@ -199,6 +202,13 @@ struct ContentView: View {
                         //                    }
                         //                    .keyboardShortcut("E", modifiers: .command)
                     }
+                if vm.notchState == .closed, glass.isOn {
+                    NoticeDropArea(level: isLevelShown ? coordinator.sneakPeek : nil, notice: closedNotice) {
+                        doOpen(on: noticeModule)
+                    }
+                    // Sort de derrière l'encoche.
+                    .zIndex(-1)
+                }
                 if vm.notchState == .open && !vm.isShowingWelcome && !snap.isShowing(vm) {
                     UnderNotchBar(vm: vm)
                         .transition(.opacity.combined(with: .offset(y: -14)))
@@ -258,12 +268,12 @@ struct ContentView: View {
     func NotchLayout() -> some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading) {
-                    if isLevelShown, vm.notchState == .closed {
+                    if isLevelShown, vm.notchState == .closed, !glass.isOn {
                         ClosedLevelView(
                             type: coordinator.sneakPeek.type, value: coordinator.sneakPeek.value,
                             notchWidth: vm.closedNotchSize.width, height: vm.closedNotchSize.height)
                             .transition(.opacity)
-                    } else if let notice = closedNotice {
+                    } else if let notice = closedNotice, !glass.isOn {
                         ClosedNoticeView(
                             notice: notice, notchWidth: vm.closedNotchSize.width,
                             height: vm.closedNotchSize.height)

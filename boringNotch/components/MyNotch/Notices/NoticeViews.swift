@@ -2,7 +2,8 @@
 //  NoticeViews.swift
 //  MyNotch
 //
-//  Encoche fermée : l'annonce prolonge l'encoche, en noir. Encoche ouverte : une bulle de verre.
+//  Encoche fermée sans verre : l'annonce prolonge l'encoche, en noir (en verre : NoticeDrop).
+//  Encoche ouverte : une bulle de verre.
 //  Rien ne se trouve jamais derrière l'encoche physique, sur la première ligne.
 //
 
@@ -85,21 +86,22 @@ private struct NoticeCard<Content: View>: View {
 private struct NoticeTexts: View {
     let title: Text
     let detail: Text
+    @Environment(\.noticeDetailColor) private var detailColor
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             title.font(.system(size: TextSize.title, weight: .bold)).lineLimit(1)
-            detail.font(.system(size: TextSize.body).monospacedDigit()).foregroundStyle(NotchTheme.secondary).lineLimit(1)
+            detail.font(.system(size: TextSize.body).monospacedDigit()).foregroundStyle(detailColor).lineLimit(1)
         }
         .accessibilityElement(children: .combine)
     }
 }
 
-private struct EventNoticeBody: View {
+struct EventNoticeBody: View {
     let event: EventModel
 
     var body: some View {
-        Capsule().fill(Color(event.calendar.color)).frame(width: 4.5, height: 42)
+        Capsule().fill(Color(event.calendar.color).opacity(NoticeStyle.solidOnGlass)).frame(width: 4.5, height: 42)
         TimelineView(.periodic(from: .now, by: 15)) { _ in
             NoticeTexts(
                 title: Text(verbatim: event.title),
@@ -127,7 +129,7 @@ private struct EventNoticeButtons: View {
     }
 }
 
-private struct TimerEndBody: View {
+struct TimerEndBody: View {
     let end: NotchNotice.TimerEnd
     @Default(.moduleAccents) private var moduleAccents
     @Default(.notchAccent) private var notchAccent
@@ -209,10 +211,11 @@ struct NoticeButton: View {
 
 private struct NoticeDetail: View {
     let detail: NotchNotice.Detail
+    @Environment(\.noticeDetailColor) private var detailColor
 
     var body: some View {
         switch detail {
-        case .text(let text): Text(verbatim: text).foregroundStyle(NotchTheme.secondary).lineLimit(1)
+        case .text(let text): Text(verbatim: text).foregroundStyle(detailColor).lineLimit(1)
         case .battery(let level, let isCharging):
             BatteryGlyph(level: level, isCharging: isCharging, isLowPower: false, height: 16)
         }
@@ -260,7 +263,7 @@ struct LevelBar: View {
         GeometryReader { geo in
             Capsule().fill(.white.opacity(0.2))
                 .overlay(alignment: .leading) {
-                    Capsule().fill(type == .volume ? .white : Color(rgb: 0xFFD774))
+                    Capsule().fill((type == .volume ? .white : Color(rgb: 0xFFD774)).opacity(NoticeStyle.solidOnGlass))
                         .frame(width: geo.size.width * min(max(value, 0), 1))
                 }
                 .clipShape(Capsule())
@@ -318,7 +321,7 @@ struct NoticeBubble: View {
                 Text(verbatim: music.songTitle).lineLimit(1)
                 Text(verbatim: music.artistName).fontWeight(.medium).opacity(0.7).lineLimit(1)
             case .event(let event):
-                Capsule().fill(Color(event.calendar.color)).frame(width: 4, height: 20)
+                Capsule().fill(Color(event.calendar.color).opacity(NoticeStyle.solidOnGlass)).frame(width: 4, height: 20)
                 Text(verbatim: event.title).lineLimit(1)
                 TimelineView(.periodic(from: .now, by: 15)) { _ in
                     Text(verbatim: event.startsIn()).opacity(0.7).fixedSize()
@@ -342,7 +345,13 @@ struct NoticeBubble: View {
 struct LevelBubble: View {
     let type: SneakContentType
     let value: CGFloat
-    @Default(.showOpenNotchHUDPercentage) private var showPercentage
+    @Default private var showPercentage: Bool
+
+    init(type: SneakContentType, value: CGFloat, percentage: Defaults.Key<Bool> = .showOpenNotchHUDPercentage) {
+        self.type = type
+        self.value = value
+        _showPercentage = Default(percentage)
+    }
 
     var body: some View {
         GlassBubble {
@@ -366,6 +375,7 @@ private struct GlassBubble<Content: View>: View {
             .fixedSize(horizontal: true, vertical: false)
             .background { NotchGlass(shape: Capsule()) }
             .environment(\.colorScheme, .dark)
+            .environment(\.noticeDetailColor, NoticeStyle.detailOnGlass)
             .accessibilityElement(children: .contain)
     }
 }

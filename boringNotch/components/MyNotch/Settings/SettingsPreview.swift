@@ -96,13 +96,26 @@ private struct ClosedShape: ViewModifier {
 /// Une annonce d'exemple.
 private struct NoticePreview: View {
     @ObservedObject var vm: BoringViewModel
+    private var glass = OpenNotchGlass()
+
+    init(vm: BoringViewModel) { self.vm = vm }
 
     var body: some View {
-        ClosedNoticeView(
-            notice: NotchNotice(subject: "exemple", content: .timerEnd(.timer(minutes: 25)), priority: .timer, duration: 0),
-            notchWidth: vm.closedNotchSize.width, height: vm.closedNotchSize.height
-        )
-        .modifier(ClosedShape())
+        let notice = NotchNotice(
+            subject: "exemple", content: .timerEnd(.timer(minutes: 25)), priority: .timer, duration: 0)
+        if glass.isOn {
+            VStack(spacing: NoticeDrop.gap) {
+                Color.clear.frame(width: vm.closedNotchSize.width, height: vm.closedNotchSize.height)
+                    .modifier(ClosedShape())
+                NoticeDrop(notice: notice)
+            }
+            .accessibilityHidden(true)
+        } else {
+            ClosedNoticeView(
+                notice: notice, notchWidth: vm.closedNotchSize.width, height: vm.closedNotchSize.height
+            )
+            .modifier(ClosedShape())
+        }
     }
 }
 

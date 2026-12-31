@@ -39,6 +39,7 @@ enum NotchSelfCheck {
             if runs("search") { await checkSettingsSearch() }
             if runs("photos") { await photographSettings() }
             if runs("glass") { await checkOpenGlass() }
+            if runs("drop") { await checkNoticeDrop() }
             if runs("extras") { await checkExtras() }
             if runs("snap") { await checkSnap() }
             // Avec des réglages passés en argument, ils masqueraient ceux des profils.

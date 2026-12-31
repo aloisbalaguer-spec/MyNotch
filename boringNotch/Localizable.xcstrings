@@ -28690,13 +28690,13 @@
         }
       }
     },
-    "The open notch melts into glass" : {
+    "The open notch and announcements" : {
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’encoche ouverte se fond dans le verre"
+            "value" : "L’encoche ouverte et les annonces"
           }
         }
       }

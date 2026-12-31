@@ -21,7 +21,7 @@ struct StylePage: View {
         SettingsCard {
             SettingsRow("Panel size", selection: $panelSize, label: \.label)
             SettingsToggle(
-                "Glass notch", detail: OpenNotchGlass.isSupported ? "The open notch melts into glass" : "Needs macOS 26",
+                "Glass notch", detail: OpenNotchGlass.isSupported ? "The open notch and announcements" : "Needs macOS 26",
                 key: .openNotchGlass
             )
             .disabled(!OpenNotchGlass.isSupported)
