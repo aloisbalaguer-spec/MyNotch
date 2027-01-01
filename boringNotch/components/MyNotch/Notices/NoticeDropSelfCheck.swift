@@ -139,6 +139,69 @@ extension NotchSelfCheck {
         return shots
     }
 
+    /// Encoche ouverte : les annonces sous elle, et le passage d'un état à l'autre.
+    static func checkUnderNotch() async {
+        let frame = CGRect(origin: CGPoint(x: -4000, y: -4000), size: windowSize)
+        let back = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+        back.contentView = NSHostingView(rootView: CheckWallpaper())
+        let window = BoringNotchSkyLightWindow(
+            contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.backgroundColor = .clear
+        let vm = BoringViewModel(screenUUID: NSScreen.main?.displayUUID)
+        vm.hideOnClosed = false
+        window.contentView = NSHostingView(rootView: ContentView().environmentObject(vm))
+        for shown in [back, window] { shown.hasShadow = false; shown.orderFrontRegardless() }
+        defer { for shown in [back, window] { shown.orderOut(nil) } }
+        let notices = NoticeCenter.shared
+        func clear() async {
+            while notices.current != nil { notices.dismiss() }
+            BoringViewCoordinator.shared.sneakPeek.show = false
+            await pause(0.6)
+        }
+        sampleMusic()
+        sampleEvents()
+        // Pris tout de suite : le vrai calendrier remplace les exemples.
+        let sampleEvent = CalendarManager.shared.events.dropFirst().first
+        await pause(1)
+        vm.open(on: .weather)
+        await pause(1)
+        await clear()
+        photo([back, window], "sous-reference")
+
+        var samples: [(String, NotchNotice.Content)] = [
+            ("pluie", .line(icon: "cloud.rain.fill", tint: nil, title: "Pluie", detail: .text("dans 12 min"))),
+            ("minuteur", .timerEnd(.timer(minutes: 25))), ("morceau", .track),
+        ]
+        if let event = sampleEvent { samples.append(("rendezvous", .event(event))) }
+        for (name, content) in samples {
+            await clear()
+            sampleMusic()
+            notices.announce(NotchNotice(subject: name, content: content, priority: .timer, duration: 20))
+            await film([back, window], "sous-\(name)-arrive")
+            photo([back, window], "sous-\(name)")
+        }
+        notices.dismiss()
+        await film([back, window], "sous-depart")
+        await clear()
+        BoringViewCoordinator.shared.sneakPeek = .init(show: true, type: .volume, value: 0.62)
+        await film([back, window], "sous-volume-arrive")
+        photo([back, window], "sous-volume")
+
+        // Une annonce en cours quand l'encoche se ferme, puis s'ouvre.
+        await clear()
+        notices.announce(NotchNotice(subject: "minuteur", content: .timerEnd(.timer(minutes: 25)), priority: .timer, duration: 20))
+        await pause(1)
+        vm.close()
+        await film([back, window], "sous-ferme")
+        await pause(0.5)
+        vm.open(on: .weather)
+        await film([back, window], "sous-ouvre")
+        expect(notices.current != nil, "annonce : elle survit à l'ouverture et à la fermeture")
+        await clear()
+        vm.close()
+        await pause(0.5)
+    }
+
     /// La forme elle-même : rien au départ, un seul morceau relié, deux à la rupture, puis la bulle exacte.
     static func checkDropShape() {
         let rect = CGRect(x: 0, y: 0, width: 400, height: 78), resting = AnyShape(RoundedRectangle(cornerRadius: 24))
