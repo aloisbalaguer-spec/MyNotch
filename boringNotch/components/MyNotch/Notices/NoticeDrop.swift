@@ -20,29 +20,41 @@ struct NoticeDropArea: View {
         // Superposées : pendant un échange, l'ancienne goutte ne pousse pas la nouvelle.
         ZStack(alignment: .top) {
             if let level {
-                hanging(LevelBubble(type: level.type, value: level.value, percentage: .showClosedNotchHUDPercentage))
+                hanging(LevelBubble(type: level.type, value: level.value, percentage: .showClosedNotchHUDPercentage),
+                        in: AnyShape(Capsule()), isShort: true)
             } else if let notice {
-                hanging(NoticeDrop(notice: notice)).id(notice.subject)
+                hanging(NoticeDrop(notice: notice), in: NoticeDrop.shape(of: notice), isShort: false).id(notice.subject)
             }
         }
     }
 
-    private func hanging(_ drop: some View) -> some View {
-        drop.contentShape(Rectangle())
+    @ViewBuilder
+    private func hanging(_ drop: some View, in shape: AnyShape, isShort: Bool) -> some View {
+        let bubble = drop.environment(\.hangsFromNotch, true)
+            .contentShape(Rectangle())
             .onTapGesture(perform: onOpen)
             .padding(.top, NoticeDrop.gap)
             // Presque transparent : la souris traverse l'écart sans lâcher l'annonce.
             .background(Color.black.opacity(0.01))
-            .transition(
-                reduceMotion
-                    ? .opacity
-                    : .scale(scale: 0.6, anchor: .top).combined(with: .offset(y: -18)).combined(with: .opacity))
+        if reduceMotion {
+            bubble.modifier(WaterDrop(progress: 1, resting: shape)).transition(.opacity)
+        } else {
+            bubble.transition(WaterDropTransition(resting: shape, isShort: isShort))
+        }
     }
 }
 
 struct NoticeDrop: View {
     static let gap: CGFloat = 12
     private static let height: CGFloat = 66
+    private static let cardShape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+
+    static func shape(of notice: NotchNotice) -> AnyShape {
+        switch notice.content {
+        case .event, .timerEnd: AnyShape(cardShape)
+        case .line, .track: AnyShape(Capsule())
+        }
+    }
 
     let notice: NotchNotice
 
@@ -59,7 +71,7 @@ struct NoticeDrop: View {
             .padding(.horizontal, 18)
             .frame(width: width, height: Self.height)
             .foregroundStyle(.white)
-            .background { NotchGlass(shape: RoundedRectangle(cornerRadius: 24, style: .continuous)) }
+            .modifier(RestingGlass(shape: Self.cardShape))
             .environment(\.colorScheme, .dark)
             .environment(\.noticeDetailColor, NoticeStyle.detailOnGlass)
             .accessibilityElement(children: .contain)

@@ -320,6 +320,10 @@ enum NotchSelfCheck {
     /// Photo de nos propres fenêtres telles que macOS les compose : la seule façon de voir le vrai verre.
     static func photo(_ windows: [NSWindow], _ name: String) {
         guard let image = snapshot(windows) else { return expect(false, "photo \(name)") }
+        save(image, name)
+    }
+
+    static func save(_ image: CGImage, _ name: String) {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(
             "notch-\(ProcessInfo.processInfo.processIdentifier)-\(name).png")
         do {

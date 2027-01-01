@@ -372,7 +372,7 @@ private struct GlassBubble<Content: View>: View {
             .frame(maxWidth: NoticeBubble.maximumWidth)
             .frame(height: GlassTabBar.height)
             .fixedSize(horizontal: true, vertical: false)
-            .background { NotchGlass(shape: Capsule()) }
+            .modifier(RestingGlass(shape: Capsule()))
             .environment(\.colorScheme, .dark)
             .environment(\.noticeDetailColor, NoticeStyle.detailOnGlass)
             .accessibilityElement(children: .contain)

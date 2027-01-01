@@ -85,6 +85,17 @@ extension NotchSelfCheck {
             }
             await measure("fermer l'encoche \(turn)") { vm.close(); await pause(0.8) }
         }
+        // La goutte d'eau : arrivée et départ d'une commande du clavier.
+        for turn in 1...4 {
+            await measure("goutte arrive \(turn)") {
+                BoringViewCoordinator.shared.sneakPeek = .init(show: true, type: .volume, value: 0.5)
+                await pause(0.5)
+            }
+            await measure("goutte repart \(turn)") {
+                BoringViewCoordinator.shared.sneakPeek.show = false
+                await pause(0.5)
+            }
+        }
         window.orderOut(nil)
     }
 
