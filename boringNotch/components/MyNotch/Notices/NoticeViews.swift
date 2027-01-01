@@ -42,6 +42,8 @@ struct ClosedNoticeView: View {
             NoticeCard(width: 450, notchHeight: height, bodyHeight: 75) { EventNoticeBody(event: event) }
         case .timerEnd(let end):
             NoticeCard(width: 430, notchHeight: height, bodyHeight: 62) { TimerEndBody(end: end) }
+        case .update(let update):
+            NoticeCard(width: 450, notchHeight: height, bodyHeight: 62) { UpdateNoticeBody(notice: update) }
         }
     }
 }
@@ -336,6 +338,14 @@ struct NoticeBubble: View {
                 Image(systemName: end.icon)
                 Text(end.title).lineLimit(1)
                 TimerEndButtons(end: end).fixedSize()
+            case .update(let update):
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 28, height: 28)
+                update.title.lineLimit(1)
+                if update == .ready, let progress = SoftwareUpdate.shared.shownProgress {
+                    LevelBar(value: progress).frame(width: 90)
+                } else {
+                    UpdateNoticeButton(notice: update).fixedSize()
+                }
             }
         }
     }

@@ -140,7 +140,8 @@ extension NotchSelfCheck {
     }
 
     /// Encoche ouverte : les annonces sous elle, et le passage d'un état à l'autre.
-    static func checkUnderNotch() async {
+    /// La vraie encoche fermée, hors écran, devant un fond coloré.
+    static func notchStage() -> (vm: BoringViewModel, window: NSWindow, back: NSWindow) {
         let frame = CGRect(origin: CGPoint(x: -4000, y: -4000), size: windowSize)
         let back = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
         back.contentView = NSHostingView(rootView: CheckWallpaper())
@@ -151,6 +152,11 @@ extension NotchSelfCheck {
         vm.hideOnClosed = false
         window.contentView = NSHostingView(rootView: ContentView().environmentObject(vm))
         for shown in [back, window] { shown.hasShadow = false; shown.orderFrontRegardless() }
+        return (vm, window, back)
+    }
+
+    static func checkUnderNotch() async {
+        let (vm, window, back) = notchStage()
         defer { for shown in [back, window] { shown.orderOut(nil) } }
         let notices = NoticeCenter.shared
         func clear() async {

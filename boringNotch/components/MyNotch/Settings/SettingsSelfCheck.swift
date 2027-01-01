@@ -28,7 +28,7 @@ private struct PickedIconView: View {
 extension NotchSelfCheck {
     private static let checkSize = CGSize(width: 900, height: 720)
 
-    private static func openSettings(
+    static func openSettings(
         _ motion: SettingsMotion, at origin: CGPoint? = nil, size: CGSize = checkSize
     ) async -> (NSWindow, NSView) {
         BoringViewCoordinator.shared.currentView = NotchViews.enabled.first ?? .music

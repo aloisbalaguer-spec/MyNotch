@@ -25,13 +25,22 @@ enum MosaicGrid {
     /// Les tuiles ; les réglages d'un onglet s'ouvrent depuis son icône.
     static let tiles: [SettingsPage] = [.style, .tabBar] + wide + small
 
+    /// Part de la largeur prise par la tuile Général quand elle propose une nouvelle version.
+    private static let updateShare: CGFloat = 0.387
+
+    @MainActor
     static func frame(_ page: SettingsPage, in window: CGSize) -> CGRect {
+        frame(page, in: window, isUpdateReady: SoftwareUpdate.shared.isAvailable)
+    }
+
+    static func frame(_ page: SettingsPage, in window: CGSize, isUpdateReady: Bool) -> CGRect {
         let scale = SettingsScale.value(for: window)
-        return frame(page, unscaled: CGSize(width: window.width / scale, height: window.height / scale))
+        // Cette page n'a pas de tuile à elle : elle sort de Général.
+        return frame(page == .updates ? .general : page, isUpdateReady, unscaled: CGSize(width: window.width / scale, height: window.height / scale))
             .applying(CGAffineTransform(scaleX: scale, y: scale))
     }
 
-    private static func frame(_ page: SettingsPage, unscaled size: CGSize) -> CGRect {
+    private static func frame(_ page: SettingsPage, _ isUpdateReady: Bool, unscaled size: CGSize) -> CGRect {
         let width = max(0, size.width - insets.leading - insets.trailing)
         let room = max(0, size.height - insets.top - insets.bottom - tabsHeight - 3 * gap)
         let style = room * shares.style, wideHeight = room * shares.wide
@@ -42,7 +51,13 @@ enum MosaicGrid {
         }
         if let index = wide.firstIndex(of: page) { return row(wide, index, wideTop, wideHeight) }
         if let index = small.firstIndex(of: page) {
-            return row(small, index, wideTop + wideHeight + gap, room * shares.small)
+            let y = wideTop + wideHeight + gap, height = room * shares.small
+            guard isUpdateReady else { return row(small, index, y, height) }
+            let last = CGFloat(small.count - 1), widest = width * updateShare
+            let cell = max(0, width - widest - gap * last) / last
+            return CGRect(
+                x: insets.leading + CGFloat(index) * (cell + gap), y: y,
+                width: page == .general ? widest : cell, height: height)
         }
         if case .module(let module) = page {
             let modules = TabArrangement.current.all
@@ -63,6 +78,9 @@ struct SettingsMosaic: View {
     let size: CGSize
     let onOpen: (SettingsPage) -> Void
 
+    private let update = SoftwareUpdate.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         ZStack(alignment: .topLeading) {
             ForEach(MosaicGrid.tiles) { page in
@@ -74,6 +92,11 @@ struct SettingsMosaic: View {
                         Button { onOpen(page) } label: { tile(page, frame.size) }
                             .buttonStyle(TileStyle())
                             .accessibilityLabel(Text(page.label))
+                            .overlay {
+                                if page == .general, update.isAvailable {
+                                    UpdateTile(generalWidth: generalWidth, onOpen: onOpen).transition(.opacity)
+                                }
+                            }
                     }
                 }
                 .frame(width: frame.width, height: frame.height)
@@ -81,7 +104,11 @@ struct SettingsMosaic: View {
             }
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.4), value: update.isAvailable)
     }
+
+    /// « Général » garde la largeur des petites tuiles voisines.
+    private var generalWidth: CGFloat { MosaicGrid.frame(.profiles, in: size).width }
 
     @ViewBuilder
     private func tile(_ page: SettingsPage, _ size: CGSize) -> some View {
@@ -89,6 +116,8 @@ struct SettingsMosaic: View {
         case .style: LargeTile(page: page) { StyleTile(size: size) }
         case .closed: LargeTile(page: page) { ClosedTile(size: size) }
         case .alerts: LargeTile(page: page) { AlertsTile(size: size) }
+        case .general where update.isAvailable:
+            SmallTile(page: page).frame(width: generalWidth).frame(maxWidth: .infinity, alignment: .leading)
         default: SmallTile(page: page)
         }
     }

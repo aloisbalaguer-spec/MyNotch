@@ -18,6 +18,8 @@ xcodebuild -project "$base/boringNotch.xcodeproj" -scheme boringNotch -configura
   DEPLOYMENT_POSTPROCESSING=YES STRIP_INSTALLED_PRODUCT=YES STRIP_STYLE=debugging \
   build >"$journal" 2>&1 || { grep error: "$journal"; non "compilation ($journal)"; }
 app="$prive/dd/Build/Products/Release/MyNotch.app"; info="$app/Contents/Info.plist"
+# Lues par la page des mises à jour ; avant la signature.
+cp "$notes" "$app/Contents/Resources/Nouveautes.md"
 sh "$base/publication/signer.sh" "$app" "$cles"
 lire() { /usr/libexec/PlistBuddy -c "Print $1" "$info"; }
 version=$(lire CFBundleShortVersionString); numero=$(lire CFBundleVersion)

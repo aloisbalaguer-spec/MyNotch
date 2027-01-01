@@ -11,12 +11,12 @@ import SwiftUI
 
 /// Les pages : une par tuile de l'accueil, et une par onglet.
 enum SettingsPage: Hashable, Identifiable {
-    case style, tabBar, closed, header, alerts, windows, gestures, profiles, general
+    case style, tabBar, closed, header, alerts, windows, gestures, profiles, general, updates
     case module(NotchViews)
 
     static let modules: [NotchViews] = [.music, .weather, .timer, .calendar, .bluetooth, .mac, .shelf, .apps, .notes, .clipboard]
     static let allCases: [SettingsPage] =
-        [.style] + modules.map(SettingsPage.module) + [.closed, .alerts, .tabBar, .windows, .header, .gestures, .profiles, .general]
+        [.style] + modules.map(SettingsPage.module) + [.closed, .alerts, .tabBar, .windows, .header, .gestures, .profiles, .general, .updates]
 
     /// Le chrono séparé se règle avec le minuteur.
     static func page(for module: NotchViews) -> SettingsPage { .module(module == .stopwatch ? .timer : module) }
@@ -37,6 +37,7 @@ enum SettingsPage: Hashable, Identifiable {
         case .gestures: return "Gestures"
         case .profiles: return "Profiles"
         case .general: return "General"
+        case .updates: return "Software updates"
         case .module(let module): return module.label
         }
     }
@@ -52,6 +53,7 @@ enum SettingsPage: Hashable, Identifiable {
         case .gestures: return "hand.draw.fill"
         case .profiles: return "person.fill"
         case .general: return "gearshape.fill"
+        case .updates: return "arrow.down.circle.fill"
         case .module(let module): return module.icon
         }
     }
@@ -212,7 +214,12 @@ struct PreviewMetrics: Equatable {
     private func fitting(_ width: CGFloat) -> CGFloat { (window.width - 2 * buttonSpace) / width }
 
     func height(_ page: SettingsPage) -> CGFloat {
-        page.previewShape == .open ? open.height * fullScale + 20 : Self.compactHeight * scale
+        switch page.previewShape {
+        case .open: return open.height * fullScale + 20
+        case .closed, .notice: return Self.compactHeight * scale
+        // La place des boutons du haut.
+        case .none: return 46 * scale
+        }
     }
 
     func shrinkRange(_ page: SettingsPage) -> CGFloat {
@@ -225,18 +232,20 @@ struct PreviewMetrics: Equatable {
         switch page.previewShape {
         case .open: return (height(page) - used, fullScale * (1 - 0.5 * used / range))
         case .closed: return (height(page), min(1.6 * scale, fitting(Self.closedWidth)))
+        case .none: return (height(page), fullScale)
         case .notice: return (height(page), min(1.25 * scale, max(0.8, fitting(Self.noticeWidth))))
         }
     }
 }
 
 extension SettingsPage {
-    enum PreviewShape { case open, closed, notice }
+    enum PreviewShape { case open, closed, notice, none }
 
     var previewShape: PreviewShape {
         switch self {
         case .closed: return .closed
         case .alerts: return .notice
+        case .updates: return .none
         default: return .open
         }
     }

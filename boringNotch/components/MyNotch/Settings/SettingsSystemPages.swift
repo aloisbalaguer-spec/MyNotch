@@ -8,7 +8,6 @@
 import Defaults
 import KeyboardShortcuts
 import LaunchAtLogin
-import Sparkle
 import SwiftUI
 
 // MARK: - Annonces
@@ -92,7 +91,7 @@ private struct LoginRow: View {
 }
 
 struct GeneralPage: View {
-    let updater: SPUUpdater?
+    let onOpen: (SettingsPage) -> Void
 
     @ObservedObject private var coordinator = BoringViewCoordinator.shared
     @Default(.showOnAllDisplays) private var showOnAllDisplays
@@ -113,9 +112,9 @@ struct GeneralPage: View {
             SettingsRow(title: "Show the current track", detail: "Under the notch, for a few seconds") {
                 KeyboardShortcuts.Recorder(for: .toggleSneakPeek).scaledControl()
             }
-            if let updater { UpdaterSettingsView(updater: updater) }
 
             SettingsTitle("About")
+            SettingsRow(title: "Software updates") { NotchCapsuleButton(title: "Open") { onOpen(.updates) } }
             SettingsRow(title: "MyNotch", detail: "Based on Boring Notch by TheBoredTeam, GPL-3.0 license") {
                 Text(verbatim: appVersion).scaledFont(TextSize.body).foregroundStyle(NotchTheme.secondary)
             }

@@ -7,13 +7,11 @@
 //
 
 import Defaults
-import Sparkle
 import SwiftUI
 
 struct SettingsView: View {
     static let pageSpace = "settingsPage"
 
-    let updaterController: SPUStandardUpdaterController?
     @State private var motion: SettingsMotion
     @State private var size = CGSize.zero
     @Default(.notchAccent) private var notchAccent
@@ -21,8 +19,7 @@ struct SettingsView: View {
     @Default(.tabBarStyle) private var tabBarStyle
 
     @MainActor
-    init(updaterController: SPUStandardUpdaterController? = nil, motion: SettingsMotion? = nil) {
-        self.updaterController = updaterController
+    init(motion: SettingsMotion? = nil) {
         _motion = State(initialValue: motion ?? SettingsMotion())
     }
 
@@ -40,7 +37,7 @@ struct SettingsView: View {
                     SearchButton { motion.isSearching = true }.scaledPadding(.trailing, 26).scaledPadding(.top, 11)
                 }
                 .modifier(HomeRecede(motion: motion))
-            SettingsPageLayer(motion: motion, metrics: metrics, updater: updaterController?.updater, onOpen: open)
+            SettingsPageLayer(motion: motion, metrics: metrics, onOpen: open)
                 .modifier(PageReveal(motion: motion, size: size))
             if motion.isSearching {
                 SettingsSearch(motion: motion) { open($0, row: $1) }.transition(.opacity)
@@ -150,13 +147,12 @@ private struct HomeRecede: ViewModifier {
 private struct SettingsPageLayer: View {
     let motion: SettingsMotion
     let metrics: PreviewMetrics
-    let updater: SPUUpdater?
     let onOpen: (SettingsPage) -> Void
 
     var body: some View {
         ZStack(alignment: .top) {
             PageScrollView(motion: motion, metrics: metrics) {
-                SettingsPageContent(page: motion.page, updater: updater, onOpen: onOpen)
+                SettingsPageContent(page: motion.page, onOpen: onOpen)
                     .modifier(PageArrival())
                     .id(motion.page)
             }
@@ -188,26 +184,30 @@ private struct PageArrival: ViewModifier {
 
 private struct SettingsPageContent: View {
     let page: SettingsPage
-    let updater: SPUUpdater?
     let onOpen: (SettingsPage) -> Void
 
     @Environment(\.settingsScale) private var scale
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12 * scale) {
-            HStack(spacing: 11) {
-                if case .module(let module) = page {
-                    ModuleBadge(module: module)
-                } else {
-                    PageBadge(icon: page.icon)
-                }
-                Text(page.label).scaledFont(TextSize.large, weight: .bold)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
+            // La page des mises à jour a son propre titre.
+            if page != .updates { title }
             content
         }
         .scaledPadding(.top, 22)
+    }
+
+    private var title: some View {
+        HStack(spacing: 11) {
+            if case .module(let module) = page {
+                ModuleBadge(module: module)
+            } else {
+                PageBadge(icon: page.icon)
+            }
+            Text(page.label).scaledFont(TextSize.large, weight: .bold)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 
     @ViewBuilder
@@ -221,7 +221,8 @@ private struct SettingsPageContent: View {
         case .windows: WindowsPage()
         case .gestures: GesturesPage()
         case .profiles: ProfilesPage()
-        case .general: GeneralPage(updater: updater)
+        case .general: GeneralPage(onOpen: onOpen)
+        case .updates: UpdatesPage()
         case .module(let module): ModulePage(module: module)
         }
     }

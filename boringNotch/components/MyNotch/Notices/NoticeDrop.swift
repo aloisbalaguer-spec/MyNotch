@@ -48,7 +48,7 @@ struct NoticeDrop: View {
 
     static func shape(of notice: NotchNotice) -> AnyShape {
         switch notice.content {
-        case .event, .timerEnd: AnyShape(cardShape)
+        case .event, .timerEnd, .update: AnyShape(cardShape)
         case .line, .track: AnyShape(Capsule())
         }
     }
@@ -59,6 +59,7 @@ struct NoticeDrop: View {
         switch notice.content {
         case .event(let event): card(width: 400) { EventNoticeBody(event: event) }
         case .timerEnd(let end): card(width: 380) { TimerEndBody(end: end) }
+        case .update(let update): card(width: 400) { UpdateNoticeBody(notice: update) }
         case .line, .track: NoticeBubble(notice: notice)
         }
     }

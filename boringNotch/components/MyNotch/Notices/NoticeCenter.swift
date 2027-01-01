@@ -21,7 +21,10 @@ struct NotchNotice: Equatable {
         case track
         case event(EventModel)
         case timerEnd(TimerEnd)
+        case update(Update)
     }
+
+    enum Update: Equatable { case ready, installed }
 
     enum TimerEnd: Equatable {
         case timer(minutes: Int)
@@ -29,7 +32,7 @@ struct NotchNotice: Equatable {
     }
 
     enum Priority: Int, Comparable {
-        case track, device, rain, event, lowBattery, timer
+        case track, device, update, rain, event, lowBattery, timer
         static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
     }
 
@@ -42,7 +45,7 @@ struct NotchNotice: Equatable {
     /// Une carte à boutons : la souris doit pouvoir y aller sans ouvrir l'encoche.
     var hasButtons: Bool {
         switch content {
-        case .event, .timerEnd: return true
+        case .event, .timerEnd, .update: return true
         case .line, .track: return false
         }
     }

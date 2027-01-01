@@ -8,12 +8,10 @@
 import AppKit
 import SwiftUI
 import Defaults
-import Sparkle
 
 class SettingsWindowController: NSWindowController {
     static let shared = SettingsWindowController()
     static let frameName = "MyNotchSettings"
-    private var updaterController: SPUStandardUpdaterController?
     /// Le mouvement de la fenêtre ouverte.
     private(set) var motion = SettingsMotion()
     
@@ -32,10 +30,6 @@ class SettingsWindowController: NSWindowController {
     
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
-    }
-    
-    func setUpdaterController(_ controller: SPUStandardUpdaterController) {
-        self.updaterController = controller
     }
     
     private func setupWindow() {
@@ -66,6 +60,11 @@ class SettingsWindowController: NSWindowController {
     
     /// `module` : onglet dont la page doit s'ouvrir.
     func showWindow(on module: NotchViews? = nil) {
+        showWindow(page: module.map(SettingsPage.page))
+    }
+
+    /// `isExpanded` : la page s'ouvre dépliée.
+    func showWindow(page: SettingsPage?, isExpanded: Bool = false) {
         // Set app to regular mode first
         NSApp.setActivationPolicy(.regular)
         
@@ -74,13 +73,13 @@ class SettingsWindowController: NSWindowController {
             NSApp.activate(ignoringOtherApps: true)
             window?.orderFrontRegardless()
             window?.makeKeyAndOrderFront(nil)
-            open(module)
+            open(page, isExpanded)
             return
         }
         
         // Contenu créé à l'ouverture et libéré à la fermeture : rien ne tourne fenêtre fermée.
         motion = SettingsMotion()
-        let settings = NSHostingView(rootView: SettingsView(updaterController: updaterController, motion: motion))
+        let settings = NSHostingView(rootView: SettingsView(motion: motion))
         // Dans une vue simple : posé directement sur la fenêtre, SwiftUI la redimensionne et ajoute la barre de titre à chaque fois.
         settings.sizingOptions = []
         settings.autoresizingMask = [.width, .height]
@@ -98,7 +97,7 @@ class SettingsWindowController: NSWindowController {
         // Activate the app and ensure window gets focus
         NSApp.activate(ignoringOtherApps: true)
         
-        open(module)
+        open(page, isExpanded)
 
         // Force window to front after activation
         DispatchQueue.main.async { [weak self] in
@@ -106,10 +105,10 @@ class SettingsWindowController: NSWindowController {
         }
     }
     
-    private func open(_ module: NotchViews?) {
-        guard let module else { return }
-        SettingsView.show(module)
-        motion.open(.page(for: module))
+    private func open(_ page: SettingsPage?, _ isExpanded: Bool) {
+        guard let page else { return }
+        if case .module(let module) = page { SettingsView.show(module) }
+        motion.open(page, isExpanded: isExpanded)
     }
 
     override func close() {

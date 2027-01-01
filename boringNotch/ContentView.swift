@@ -357,7 +357,7 @@ struct ContentView: View {
         case .track: return .music
         case .event: return .calendar
         case .timerEnd: return .timer
-        case .line, nil: return nil
+        case .line, .update, nil: return nil
         }
     }
 

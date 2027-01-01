@@ -9,7 +9,6 @@ import AVFoundation
 import Combine
 import Defaults
 import KeyboardShortcuts
-import Sparkle
 import SwiftUI
 
 @main
@@ -17,18 +16,6 @@ struct DynamicNotchApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @Default(.menubarIcon) var showMenuBarIcon
     @Environment(\.openWindow) var openWindow
-
-    let updaterController: SPUStandardUpdaterController
-
-    init() {
-        // Sans flux ni clé propres à MyNotch, Sparkle ne démarre pas : le flux de
-        // Boring Notch remplacerait l'app par l'originale.
-        updaterController = SPUStandardUpdaterController(
-            startingUpdater: UpdateConfiguration.isReady, updaterDelegate: nil, userDriverDelegate: nil)
-
-        // Initialize the settings window controller with the updater controller
-        SettingsWindowController.shared.setUpdaterController(updaterController)
-    }
 
     var body: some Scene {
         MenuBarExtra("MyNotch", systemImage: "sparkle", isInserted: $showMenuBarIcon) {
@@ -38,7 +25,12 @@ struct DynamicNotchApp: App {
                 }
             }
             .keyboardShortcut(KeyEquivalent(","), modifiers: .command)
-            CheckForUpdatesView(updater: updaterController.updater)
+            Button("Check for Updates…") {
+                DispatchQueue.main.async {
+                    SettingsWindowController.shared.showWindow(page: .updates)
+                    SoftwareUpdate.shared.check()
+                }
+            }
             Divider()
             Button("Restart MyNotch") {
                 ApplicationRelauncher.restart()
@@ -290,6 +282,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         WeatherManager.shared.start()
         BluetoothManager.shared.start()
         EventAnnouncer.shared.start()
+        SoftwareUpdate.shared.start()
         ProfileSchedule.shared.start()
         ClipboardStore.shared.start()
         SnapCenter.shared.start { [weak self] screen in

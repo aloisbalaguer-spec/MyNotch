@@ -202,7 +202,7 @@ private struct PreviewStage<Preview: View>: View {
     var body: some View {
         let stage = metrics.stage(motion.page, offset: motion.scroll.offset, shrinks: shrinks)
         ZStack(alignment: .top) {
-            StageBackground()
+            StageBackground().opacity(motion.page.previewShape == .none ? 0 : 1)
             preview.scaleEffect(stage.scale, anchor: .top)
         }
         // L'encoche, dessinée à sa vraie taille, ne doit pas élargir la fenêtre.

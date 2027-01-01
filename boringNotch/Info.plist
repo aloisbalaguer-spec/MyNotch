@@ -22,7 +22,7 @@
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
 	<key>SUAutomaticallyUpdate</key>
-	<true/>
+	<false/>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>MyNotch shows your events in the notch.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>

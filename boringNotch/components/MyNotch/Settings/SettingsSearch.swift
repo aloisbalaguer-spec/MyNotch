@@ -57,8 +57,9 @@ struct SettingsEntry: Identifiable {
             ["Swipe up to close": "", "Sensitivity": "", "Haptic feedback": "vibration", "Two fingers in settings": "", "Scroll smoothness": "douceur défilement", "Fade at top and bottom": "", "Progressive appearance": "animation", "Shrinking preview": "animation"])
         + list(.profiles, ["Profile by time of day": "horaire heure automatique soirée", "New profile": "dupliquer"], ["Profile button in the notch": "", "Focus modes": "concentration ne pas déranger"])
         + list(
-            .general, ["Open MyNotch at login": "démarrage lancer", "Menu bar icon": "", "Open or close the notch": "raccourci clavier", "Software updates": "mise à jour version"],
+            .general, ["Open MyNotch at login": "démarrage lancer", "Menu bar icon": "", "Open or close the notch": "raccourci clavier"],
             ["On all displays": "écran moniteur", "Preferred display": "écran moniteur", "Follow the main display": "", "On the lock screen": "verrouillé", "Hide from screen recordings": "capture enregistrement", "Source code and licenses": "github", "Original project": "", "Quit MyNotch": "fermer"])
+        + list(.updates, ["Install new versions": "mise à jour version nuit", "Automatically check for updates": "mise à jour version"], [:])
         + list(.module(.music), ["Details shown": "album paroles lyrics temps", "Buttons": "aléatoire favori répéter volume"], ["Music source": "spotify apple music youtube", "Color": "couleur"])
         + list(
             .module(.calendar), ["Details shown": "heure lieu rappels", "Calendars": "agenda"],

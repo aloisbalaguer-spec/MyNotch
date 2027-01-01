@@ -29,6 +29,7 @@ enum NotchSelfCheck {
             checkNotices()
             checkNewRules()
             checkSnapRules()
+            checkUpdateRules()
             if runs("notch") { await checkNotch() }
             if runs("welcome") { await checkWelcome() }
             if runs("fluidity") { await checkFluidity() }
@@ -44,6 +45,10 @@ enum NotchSelfCheck {
             if runs("drop") { await checkNoticeDrop() }
             if runs("under") { await checkUnderNotch() }
             if runs("extras") { await checkExtras() }
+            if runs("updates") { await checkUpdates() }
+            // Remplacent vraiment l'app : seulement si on les nomme, sur une copie.
+            if CommandLine.arguments.contains("update-click") { await runUpdate(.click) }
+            if CommandLine.arguments.contains("update-night") { await runUpdate(.night) }
             if runs("snap") { await checkSnap() }
             // Avec des réglages passés en argument, ils masqueraient ceux des profils.
             if runs("services") {

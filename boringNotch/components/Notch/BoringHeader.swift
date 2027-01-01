@@ -21,6 +21,8 @@ struct BoringHeader<Leading: View>: View {
     @Default(.activeProfileID) private var activeProfileID
     @ViewBuilder let leading: () -> Leading
 
+    private let update = SoftwareUpdate.shared
+
     private var hasPhysicalNotch: Bool {
         (NSScreen.screen(withUUID: vm.screenUUID ?? "")?.safeAreaInsets.top ?? 0) > 0
     }
@@ -62,6 +64,14 @@ struct BoringHeader<Leading: View>: View {
                     headerButton("gearshape.fill", "Settings") {
                         DispatchQueue.main.async { SettingsWindowController.shared.showWindow() }
                     }
+                    .overlay(alignment: .topTrailing) {
+                        if update.isAvailable {
+                            Circle().fill(UpdateStyle.color).frame(width: 7, height: 7).padding(3)
+                                .allowsHitTesting(false).transition(.scale.combined(with: .opacity))
+                        }
+                    }
+                    .animation(.smooth(duration: 0.3), value: update.isAvailable)
+                    .accessibilityValue(update.isAvailable ? Text("New version ready") : Text(verbatim: ""))
                 }
             }
     }
