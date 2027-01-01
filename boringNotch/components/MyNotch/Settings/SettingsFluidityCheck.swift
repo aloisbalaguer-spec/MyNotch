@@ -96,6 +96,17 @@ extension NotchSelfCheck {
                 await pause(0.5)
             }
         }
+        // Encoche ouverte : la barre devient l'annonce, puis redevient la barre.
+        vm.open(on: .weather)
+        await pause(1)
+        for turn in 1...3 {
+            await measure("barre vers annonce \(turn)") {
+                NoticeCenter.shared.line("essai", icon: "cloud.rain.fill", title: "Pluie", detail: .text("dans 12 min"))
+                await pause(0.7)
+            }
+            await measure("annonce vers barre \(turn)") { NoticeCenter.shared.dismiss(); await pause(0.6) }
+        }
+        vm.close()
         window.orderOut(nil)
     }
 

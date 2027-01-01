@@ -191,12 +191,33 @@ extension NotchSelfCheck {
         await clear()
         notices.announce(NotchNotice(subject: "minuteur", content: .timerEnd(.timer(minutes: 25)), priority: .timer, duration: 20))
         await pause(1)
-        vm.close()
+        withAnimation(NotchTheme.openAnimation) { vm.close() }
         await film([back, window], "sous-ferme")
         await pause(0.5)
-        vm.open(on: .weather)
+        withAnimation(NotchTheme.openAnimation) { vm.open(on: .weather) }
         await film([back, window], "sous-ouvre")
         expect(notices.current != nil, "annonce : elle survit à l'ouverture et à la fermeture")
+        await pause(0.6)
+        photo([back, window], "sous-rouvert")
+        // « Arrêter », à droite de la bulle.
+        let middle = vm.notchSize.height + GlassTabBar.gap + GlassTabBar.height / 2
+        await click(window, at: CGPoint(x: 118, y: middle))
+        expect(notices.current == nil && vm.notchState == .open, "encoche ouverte : le bouton de l'annonce répond")
+        photo([back, window], "sous-arrete")
+
+        // La souris sur les onglets : l'annonce attend, sans se perdre.
+        if Defaults[.tabBarStyle] == .bottom {
+            vm.close()
+            await pause(0.6)
+            GlassTabBar.isOpenForCheck = true
+            vm.open(on: .weather)
+            await pause(0.8)
+            notices.announce(NotchNotice(subject: "attente", content: .timerEnd(.timer(minutes: 1)), priority: .timer, duration: 0.5))
+            await pause(1.2)
+            expect(notices.current != nil && notices.isHeld, "souris sur les onglets : l'annonce attend")
+            photo([back, window], "sous-attente")
+            GlassTabBar.isOpenForCheck = false
+        }
         await clear()
         vm.close()
         await pause(0.5)

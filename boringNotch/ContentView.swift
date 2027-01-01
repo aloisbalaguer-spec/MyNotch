@@ -374,7 +374,8 @@ struct ContentView: View {
     private func handleHover(_ hovering: Bool) {
         if vm.isShowingWelcome { return }
         hoverTask?.cancel()
-        notices.isHeld = hovering && notices.current?.hasButtons == true
+        // Ouverte, seule l'annonce elle-même se retient : elle prend la place des onglets.
+        if vm.notchState == .closed { notices.isHeld = hovering && notices.current?.hasButtons == true }
 
         if hovering {
             withAnimation(animationSpring) {

@@ -14,32 +14,29 @@ struct NoticeDropArea: View {
     let notice: NotchNotice?
     let onOpen: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// L'encoche a fini de se refermer : avant, la goutte naîtrait derrière elle.
+    @State private var isSettled = false
 
     var body: some View {
         // Superposées : pendant un échange, l'ancienne goutte ne pousse pas la nouvelle.
         ZStack(alignment: .top) {
-            if let level {
-                hanging(LevelBubble(type: level.type, value: level.value, percentage: .showClosedNotchHUDPercentage),
-                        in: AnyShape(Capsule()), isShort: true)
+            if !isSettled {
+                EmptyView()
+            } else if let level {
+                HangingDrop(shape: AnyShape(Capsule()), isShort: true) {
+                    LevelBubble(type: level.type, value: level.value, percentage: .showClosedNotchHUDPercentage)
+                        .onTapGesture(perform: onOpen)
+                }
             } else if let notice {
-                hanging(NoticeDrop(notice: notice), in: NoticeDrop.shape(of: notice), isShort: false).id(notice.subject)
+                HangingDrop(shape: NoticeDrop.shape(of: notice), isShort: false) {
+                    NoticeDrop(notice: notice).contentShape(Rectangle()).onTapGesture(perform: onOpen)
+                }
+                .id(notice.subject)
             }
         }
-    }
-
-    @ViewBuilder
-    private func hanging(_ drop: some View, in shape: AnyShape, isShort: Bool) -> some View {
-        let bubble = drop.environment(\.hangsFromNotch, true)
-            .contentShape(Rectangle())
-            .onTapGesture(perform: onOpen)
-            .padding(.top, NoticeDrop.gap)
-            // Presque transparent : la souris traverse l'écart sans lâcher l'annonce.
-            .background(Color.black.opacity(0.01))
-        if reduceMotion {
-            bubble.modifier(WaterDrop(progress: 1, resting: shape)).transition(.opacity)
-        } else {
-            bubble.transition(WaterDropTransition(resting: shape, isShort: isShort))
+        .task {
+            try? await Task.sleep(for: .seconds(NoticeStyle.settling))
+            isSettled = true
         }
     }
 }
@@ -79,6 +76,8 @@ struct NoticeDrop: View {
 }
 
 enum NoticeStyle {
+    /// Le temps que l'encoche s'ouvre ou se ferme, avant qu'une annonce en sorte.
+    static let settling = 0.34
     /// Le gris des textes secondaires disparaît sur le verre : blanc un peu adouci.
     static let detailOnGlass = Color.white.opacity(0.82)
     /// Une capsule tout à fait opaque posée sur le verre d'Apple y laisse des traits noirs (macOS 27).

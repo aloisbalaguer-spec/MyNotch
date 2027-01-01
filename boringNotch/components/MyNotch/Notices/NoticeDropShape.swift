@@ -42,15 +42,15 @@ struct DropMotion {
     /// Le texte n'apparaît qu'une fois la goutte assez large pour lui.
     static func contentOpacity(_ progress: Double) -> Double { smooth((progress - 0.6) / 0.34) }
 
-    private static func smooth(_ value: Double) -> Double {
+    static func smooth(_ value: Double) -> Double {
         let t = min(1, max(0, value))
         return t * t * (3 - 2 * t)
     }
 
     /// Rapide puis doux, sans rebond.
-    private static func settle(_ value: Double) -> Double { 1 - pow(1 - min(1, max(0, value)), 3.2) }
+    static func settle(_ value: Double) -> Double { 1 - pow(1 - min(1, max(0, value)), 3.2) }
 
-    private static func mix(_ from: CGFloat, _ to: CGFloat, _ part: Double) -> CGFloat { from + (to - from) * part }
+    static func mix(_ from: CGFloat, _ to: CGFloat, _ part: Double) -> CGFloat { from + (to - from) * part }
 }
 
 /// Le contour de la goutte et de son filet, dans un cadre qui commence au bas de l'encoche.
@@ -175,6 +175,8 @@ struct RestingGlass<S: Shape>: ViewModifier {
 struct WaterDrop: ViewModifier, Animatable {
     var progress: Double
     let resting: AnyShape
+    /// Noire à sa naissance, comme l'encoche d'où elle sort ; pas sous une encoche en verre.
+    let isInked: Bool
 
     var animatableData: Double {
         get { progress }
@@ -190,7 +192,7 @@ struct WaterDrop: ViewModifier, Animatable {
             .animation(nil) { $0.scaleEffect(0.9 + 0.1 * opacity).opacity(opacity) }
             .background {
                 NotchGlass(shape: shape)
-                    .overlay { ink(shape) }
+                    .overlay { if isInked { ink(shape) } }
                     .environment(\.colorScheme, .dark)
                     .transaction { $0.animation = nil }
             }
@@ -221,12 +223,36 @@ struct WaterDrop: ViewModifier, Animatable {
 struct WaterDropTransition: Transition {
     let resting: AnyShape
     let isShort: Bool
+    let isInked: Bool
 
     func body(content: Content, phase: TransitionPhase) -> some View {
         let duration = phase == .didDisappear
             ? DropMotion.departure(isShort: isShort) : DropMotion.arrival(isShort: isShort)
         content
-            .modifier(WaterDrop(progress: phase.isIdentity ? 1 : 0, resting: resting))
+            .modifier(WaterDrop(progress: phase.isIdentity ? 1 : 0, resting: resting, isInked: isInked))
             .animation(.linear(duration: duration), value: phase)
+    }
+}
+
+/// Une bulle accrochée sous l'encoche, qui en naît et y retourne en goutte.
+struct HangingDrop<Content: View>: View {
+    let shape: AnyShape
+    let isShort: Bool
+    var isInked = true
+    @ViewBuilder let content: () -> Content
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let bubble = content().environment(\.hangsFromNotch, true)
+            .contentShape(Rectangle())
+            .padding(.top, NoticeDrop.gap)
+            // Presque transparent : la souris traverse l'écart sans lâcher l'annonce.
+            .background(Color.black.opacity(0.01))
+        if reduceMotion {
+            bubble.modifier(WaterDrop(progress: 1, resting: shape, isInked: isInked)).transition(.opacity)
+        } else {
+            bubble.transition(WaterDropTransition(resting: shape, isShort: isShort, isInked: isInked))
+        }
     }
 }

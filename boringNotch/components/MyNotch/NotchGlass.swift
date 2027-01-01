@@ -51,6 +51,9 @@ struct GlassTabBar: View {
     let modules: [NotchViews]
     let progress: PagerProgress
     @Binding var selection: NotchViews
+    /// Faux pendant que la barre devient une annonce : le verre est alors dessiné une seule fois, pour les deux.
+    var drawsGlass = true
+    var onOpenChange: (Bool) -> Void = { _ in }
 
     @Default(.tabIconColor) private var iconColor
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -84,7 +87,7 @@ struct GlassTabBar: View {
     var body: some View {
         let openWidth = Self.width(count: modules.count)
         // Ordre : la barre, la pastille, puis les icônes, toujours nettes au-dessus du verre.
-        NotchGlass(shape: Capsule())
+        ZStack { if drawsGlass { NotchGlass(shape: Capsule()).transition(.identity) } }
             .frame(width: isOpen ? openWidth : restWidth, height: isOpen ? Self.height : Self.restHeight)
             .overlay { rest.scaleEffect(isOpen ? 1.2 : 1).opacity(isOpen ? 0 : 1) }
             .overlay { tabs(openWidth).scaleEffect(isOpen ? 1 : 0.72).opacity(isOpen ? 1 : 0) }
@@ -100,6 +103,7 @@ struct GlassTabBar: View {
             .onChange(of: progress.value) { _, value in
                 if let landing, abs(value - landing) < 0.02 { self.landing = nil }
             }
+            .onChange(of: isOpen, initial: true) { onOpenChange(isOpen) }
             .onDisappear { leaving?.cancel() }
             .environment(\.colorScheme, .dark)
             // Au repos les icônes sont invisibles : VoiceOver garde quand même tous les onglets.
@@ -236,41 +240,4 @@ struct GlassTabBar: View {
                 if modules.indices.contains(Int(target)) { selection = modules[Int(target)] }
             }
     }
-}
-
-/// Sous l'encoche ouverte : la barre « En bas », et la bulle d'une annonce à côté d'elle.
-struct UnderNotchBar: View {
-    @ObservedObject var vm: BoringViewModel
-    @ObservedObject private var coordinator = BoringViewCoordinator.shared
-    private let notices = NoticeCenter.shared
-    @EnabledModules private var modules
-    @Default(.tabBarStyle) private var style
-    @Default(.showOpenNotchHUD) private var showLevels
-
-    private var level: sneakPeek? {
-        coordinator.sneakPeek.show && coordinator.sneakPeek.type.isLevel && showLevels ? coordinator.sneakPeek : nil
-    }
-
-    private var hasBar: Bool { style == .bottom && !modules.isEmpty }
-
-    var body: some View {
-        if hasBar || level != nil || notices.current != nil {
-            HStack(spacing: NoticeBubble.gap) {
-                if hasBar {
-                    GlassTabBar(modules: modules, progress: vm.pager, selection: $coordinator.currentView)
-                }
-                if let level {
-                    LevelBubble(type: level.type, value: level.value).transition(bubble)
-                } else if let notice = notices.current {
-                    NoticeBubble(notice: notice).id(notice.subject).transition(bubble)
-                }
-            }
-            .animation(NotchTheme.openAnimation, value: level != nil)
-            .padding(.top, GlassTabBar.gap)
-            // Presque transparent : la souris traverse l'écart sans fermer l'encoche.
-            .background(Color.black.opacity(0.01))
-        }
-    }
-
-    private var bubble: AnyTransition { .scale(scale: 0.6, anchor: .leading).combined(with: .opacity) }
 }
