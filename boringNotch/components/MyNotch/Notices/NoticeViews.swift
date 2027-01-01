@@ -249,7 +249,7 @@ struct ClosedLevelView: View {
             Image(systemName: type.levelIcon(value)).contentTransition(.symbolEffect).frame(width: 20)
             Text(type.levelName).lineLimit(1).minimumScaleFactor(0.8)
         } trailing: {
-            LevelBar(value: value, type: type).frame(width: showPercentage ? 78 : 104)
+            LevelBar(value: value).frame(width: showPercentage ? 78 : 104)
             if showPercentage { Text(verbatim: "\(Int((value * 100).rounded()))").frame(width: 24, alignment: .trailing) }
         }
     }
@@ -257,13 +257,12 @@ struct ClosedLevelView: View {
 
 struct LevelBar: View {
     let value: CGFloat
-    let type: SneakContentType
 
     var body: some View {
         GeometryReader { geo in
             Capsule().fill(.white.opacity(0.2))
                 .overlay(alignment: .leading) {
-                    Capsule().fill((type == .volume ? .white : Color(rgb: 0xFFD774)).opacity(NoticeStyle.solidOnGlass))
+                    Capsule().fill(.white.opacity(NoticeStyle.solidOnGlass))
                         .frame(width: geo.size.width * min(max(value, 0), 1))
                 }
                 .clipShape(Capsule())
@@ -356,7 +355,7 @@ struct LevelBubble: View {
     var body: some View {
         GlassBubble {
             Image(systemName: type.levelIcon(value)).contentTransition(.symbolEffect).frame(width: 20)
-            LevelBar(value: value, type: type).frame(width: 120)
+            LevelBar(value: value).frame(width: 120)
             if showPercentage { Text(verbatim: "\(Int((value * 100).rounded()))").frame(width: 26, alignment: .trailing) }
         }
     }
