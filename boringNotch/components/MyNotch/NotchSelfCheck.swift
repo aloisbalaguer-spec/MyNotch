@@ -30,6 +30,7 @@ enum NotchSelfCheck {
             checkNewRules()
             checkSnapRules()
             checkUpdateRules()
+            checkFinanceRules()
             if runs("notch") { await checkNotch() }
             if runs("welcome") { await checkWelcome() }
             if runs("fluidity") { await checkFluidity() }
@@ -45,6 +46,7 @@ enum NotchSelfCheck {
             if runs("drop") { await checkNoticeDrop() }
             if runs("under") { await checkUnderNotch() }
             if runs("extras") { await checkExtras() }
+            if runs("finance") { await checkFinance() }
             if runs("updates") { await checkUpdates() }
             // Remplacent vraiment l'app : seulement si on les nomme, sur une copie.
             if CommandLine.arguments.contains("update-click") { await runUpdate(.click) }
@@ -94,11 +96,11 @@ enum NotchSelfCheck {
 
         expect(
             NotchViews.normalized([.shelf, .shelf])
-                == [.shelf, .music, .calendar, .timer, .stopwatch, .weather, .bluetooth, .apps, .notes, .clipboard, .mac],
+                == [.shelf, .music, .calendar, .timer, .stopwatch, .weather, .bluetooth, .apps, .notes, .clipboard, .mac, .finance],
             "ordre complété et sans doublon")
         expect(
-            NotchViews.available(order: [.shelf, .calendar], tools: .withPomodoro)
-                == [.shelf, .calendar, .music, .timer, .weather, .bluetooth, .apps, .notes, .clipboard, .mac],
+            NotchViews.available(order: [.shelf, .calendar], tools: .withPomodoro, hasMoney: true)
+                == [.shelf, .calendar, .music, .timer, .weather, .bluetooth, .apps, .notes, .clipboard, .mac, .finance],
             "ordre choisi respecté, chrono dans l'onglet Temps")
         expect(
             NotchViews.available(order: [], tools: .separate).contains(.stopwatch), "chrono séparé si demandé")

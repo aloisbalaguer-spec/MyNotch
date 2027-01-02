@@ -18,6 +18,7 @@ struct PaneBackdrops: View {
             if glass.isOn { decors.mask { GlassMelt.decor } } else { decors.overlay { Self.fade } }
         }
         .overlay { layer(.mac) { MacBackdrop(isActive: $0) } }
+        .overlay { layer(.finance) { _ in FinanceBackdrop() } }
         .overlay { AppWave() }
         .allowsHitTesting(false)
     }

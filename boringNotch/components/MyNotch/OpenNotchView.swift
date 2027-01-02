@@ -97,6 +97,7 @@ struct OpenNotchView: View {
         case .notes: NotesPane()
         case .clipboard: ClipboardPane()
         case .mac: MacPane()
+        case .finance: FinancePane()
         }
     }
 }

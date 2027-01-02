@@ -80,6 +80,8 @@ struct SettingsEntry: Identifiable {
             .module(.clipboard),
             ["Access to your copies": "copier coller autoriser", "Kept copies": "effacer historique", "Announce each copy": "copié"], [:])
         + list(.module(.mac), ["Measure shown": "processeur mémoire réseau cpu ram", "Color": "couleur"], [:])
+        + (MoneyApp.isInstalled
+            ? list(.module(.finance), ["View shown first": "argent budget patrimoine mymoney", "Color": "couleur"], [:]) : [])
 
     private static func list(
         _ page: SettingsPage, _ main: KeyValuePairs<String, String>, _ extra: KeyValuePairs<String, String>

@@ -315,3 +315,11 @@ struct MacSection: View {
         SettingsRow("Measure shown", detail: "Measured only while it is shown", selection: $metric, label: \.label)
     }
 }
+
+struct FinanceSection: View {
+    @Default(.financeView) private var view
+
+    var body: some View {
+        SettingsRow("View shown first", detail: "Amounts come from MyMoney and are never changed here", selection: $view, label: \.label)
+    }
+}

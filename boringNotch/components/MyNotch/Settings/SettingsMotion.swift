@@ -15,6 +15,7 @@ enum SettingsPage: Hashable, Identifiable {
     case module(NotchViews)
 
     static let modules: [NotchViews] = [.music, .weather, .timer, .calendar, .bluetooth, .mac, .shelf, .apps, .notes, .clipboard]
+        + (MoneyApp.isInstalled ? [.finance] : [])
     static let allCases: [SettingsPage] =
         [.style] + modules.map(SettingsPage.module) + [.closed, .alerts, .tabBar, .windows, .header, .gestures, .profiles, .general, .updates]
 

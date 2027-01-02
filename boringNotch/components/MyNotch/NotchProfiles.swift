@@ -53,6 +53,7 @@ enum NotchProfiles {
         Defaults.Keys.shortcutApps.name, Defaults.Keys.showNotes.name, Defaults.Keys.showNoteText.name,
         Defaults.Keys.showNoteTasks.name, Defaults.Keys.showClipboard.name, Defaults.Keys.showCopyNotice.name,
         Defaults.Keys.showMac.name, Defaults.Keys.macMetric.name,
+        Defaults.Keys.showFinance.name, Defaults.Keys.financeView.name,
     ]
 
     static let initial: [NotchProfile] = [

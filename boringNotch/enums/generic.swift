@@ -37,6 +37,7 @@ public enum NotchViews: String, CaseIterable, Identifiable {
     case notes
     case clipboard
     case mac
+    case finance
 
     public var id: String { rawValue }
 }

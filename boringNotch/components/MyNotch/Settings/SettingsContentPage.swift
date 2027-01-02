@@ -36,7 +36,7 @@ struct ModulePage: View {
         case .timer, .stopwatch: return timeTools == .separate ? 6 : 3
         case .weather: return 3
         case .shelf: return 4
-        case .bluetooth, .apps, .notes, .clipboard, .mac: return 0
+        case .bluetooth, .apps, .notes, .clipboard, .mac, .finance: return 0
         }
     }
 
@@ -61,6 +61,9 @@ struct ModulePage: View {
         case .mac:
             MacSection()
             ModuleColorRow(module: module)
+        case .finance:
+            FinanceSection()
+            ModuleColorRow(module: module)
         }
     }
 
@@ -72,7 +75,7 @@ struct ModulePage: View {
         case .timer, .stopwatch: TimersExtras()
         case .weather: WeatherExtras()
         case .shelf: ShelfExtras()
-        case .bluetooth, .apps, .notes, .clipboard, .mac: EmptyView()
+        case .bluetooth, .apps, .notes, .clipboard, .mac, .finance: EmptyView()
         }
     }
 }

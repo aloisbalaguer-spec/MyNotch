@@ -189,6 +189,7 @@ struct EnabledModules: DynamicProperty {
     @Default(.showNotes) private var notes
     @Default(.showClipboard) private var clipboard
     @Default(.showMac) private var mac
+    @Default(.showFinance) private var finance
 
     var wrappedValue: [NotchViews] { NotchViews.enabled }
 }
@@ -207,6 +208,7 @@ extension NotchViews {
         case .notes: return "Notes"
         case .clipboard: return "Clipboard"
         case .mac: return "Mac status"
+        case .finance: return "Finance"
         }
     }
 
@@ -223,6 +225,7 @@ extension NotchViews {
         case .notes: return "square.and.pencil"
         case .clipboard: return "doc.on.clipboard.fill"
         case .mac: return "cpu"
+        case .finance: return "creditcard.fill"
         }
     }
 
@@ -250,12 +253,13 @@ extension NotchViews {
         case .notes: return .showNotes
         case .clipboard: return .showClipboard
         case .mac: return .showMac
+        case .finance: return .showFinance
         }
     }
 
-    /// Les modules proposés : le chrono n'a son onglet que s'il est séparé du minuteur.
-    static func available(order: [NotchViews], tools: TimeTools) -> [NotchViews] {
-        normalized(order).filter { $0 != .stopwatch || tools == .separate }
+    /// Les modules proposés : le chrono n'a son onglet que s'il est séparé du minuteur, et Finance que si MyMoney est là.
+    static func available(order: [NotchViews], tools: TimeTools, hasMoney: Bool = MoneyApp.isInstalled) -> [NotchViews] {
+        normalized(order).filter { ($0 != .stopwatch || tools == .separate) && ($0 != .finance || hasMoney) }
     }
 
     static var enabled: [NotchViews] {
